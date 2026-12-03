@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Source and return · Fractal Mall case 003</title>
+<style>
+  *{box-sizing:border-box}
+  :root{font:16px/1.5 system-ui,sans-serif;color:#172b3b;background:#f4f3eb}
+  body{margin:0 auto;padding:20px clamp(14px,4vw,44px) 40px;max-width:860px}
+  header,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  header{justify-content:space-between;border-bottom:1px solid #b3bdba;padding-bottom:12px}
+  small,label,output{font-size:.82rem;font-weight:650}
+  h1,h2{font-family:Georgia,serif;font-weight:normal;line-height:1.12;letter-spacing:-.025em}
+  h1{font-size:clamp(2rem,5vw,3.2rem);margin:24px 0 10px}
+  h2{font-size:1.65rem;margin:8px 0 16px}
+  p{margin:10px 0 16px}small,.caption{color:#485f68}
+  button,a,input{font:inherit}button,.link{background:#fff;border:1px solid #b6c5c0;border-radius:8px;color:#173a43;padding:9px 13px;min-height:44px;cursor:pointer;font-weight:600}
+  button:hover,.link:hover{border-color:#11645a;background:#e5f3ed}
+  button[aria-pressed=true],.primary{background:#105c53;color:white;border-color:#105c53}
+  :focus-visible{outline:3px solid #c86912;outline-offset:3px}
+  .tag{letter-spacing:.12em;text-transform:uppercase;font-size:.75rem;font-weight:bold;color:#1662a0}
+  article{padding:clamp(14px,4vw,28px);background:white;border:1px solid #c7d2cd;border-radius:14px;margin:14px 0}
+  blockquote{margin:10px 0 18px;padding:12px 16px;border-left:4px solid #c08332;background:#fbf6e8;font:1.15rem/1.5 Georgia,serif}
+  #position,#notice{color:#06574c;font-weight:650;overflow-wrap:anywhere}
+  #notice{margin-top:14px}
+  input[type=range]{width:100%;accent-color:#105c53;min-height:32px}
+  input[type=number],select{font:inherit;padding:8px;min-height:44px;max-width:100%;border:1px solid #8a9e9b;border-radius:6px}
+  input[type=checkbox]{accent-color:#105c53;width:20px;height:20px;vertical-align:middle}
+  #score button{padding:6px;min-width:36px;flex:1}
+  #score{gap:4px}
+  a{color:#125b8d}ol{padding-left:22px}li{padding-bottom:9px}
+  [hidden]{display:none!important}
+</style>
+<header><span class="tag">FoundUps &nbsp; / &nbsp; Case 003</span><small>Offline research fixture</small></header>
+<main>
+<h1>One component, two ways in</h1>
+<p>Choose a caller. Find a source, try a reply, then return to the same place.</p>
+<section id="reader">
+  <nav id="callers" aria-label="Caller"><button data-caller="HPC">HPC</button><button data-caller="Vote">Vote</button></nav>
+  <article>
+    <small id="path"></small>
+    <h2>Which view opens?</h2>
+    <nav id="lenses" aria-label="View">
+      <button data-view="Paper">Paper</button><button data-view="Video">Video</button>
+      <button data-view="Module">Module</button><button data-view="Skill">Skill</button>
+    </nav>
+    <div id="Paper">
+      <blockquote id="passage"></blockquote>
+      <button id="another">Change passage</button>
+    </div>
+    <div id="Video" hidden>
+      <p>Simulated clip &nbsp; / &nbsp; Select a frame on the timeline.</p>
+      <label for="time">Position in a two-minute explanation</label>
+      <input id="time" type="range" min="0" max="120" value="37">
+    </div>
+    <div id="Module" hidden>
+      <p>Vote → contact scripts → <strong>resolveSkin</strong></p>
+      <ol>
+        <li><a data-file="hpc/INTERFACE.md#L48">HPC entry contract</a></li>
+        <li><a data-file="voteballots/INTERFACE.md#L31-L42">Vote interface</a></li>
+        <li><a data-file="voteballots/web/contact-script.mjs#L18">Resolver at line 18</a></li>
+        <li><a data-file="voteballots/tests/test_contact.mjs#L14-L24">Handoff test</a></li>
+      </ol>
+    </div>
+    <div id="Skill" hidden>
+      <p>The Vote skin skill describes how to reuse the existing view. Opening it only reads its definition.</p>
+      <a data-file="voteballots/skillz/vote_skin/SKILL.md#L13-L21">Read the pinned skill on GitHub ↗</a>
+    </div>
+    <p id="position" aria-live="polite"></p>
+    <div class="row"><button id="back" hidden>Back to source</button><button id="reply" class="primary">Try a video reply</button></div>
+  </article>
+  <article id="responses" hidden>
+    <small>Simulated review queue</small>
+    <h2 id="count"></h2>
+    <p id="attachment"></p>
+    <label>How useful was this reply? Experimental scale</label>
+    <div class="row" id="score" role="group" aria-label="Usefulness"></div>
+    <p><output id="value"></output> &nbsp; <button id="clear">Clear rating</button></p>
+  </article>
+</section>
+<section id="studio" hidden>
+  <article>
+    <small>Reply simulator</small>
+    <h2>Check your source</h2>
+    <p id="origin"></p>
+    <p><label for="length">Example length in seconds · maximum 60</label><br><input id="length" type="number" min="1" max="60" step="1" value="42"></p>
+    <label for="condition">Simulated outcome</label><br>
+    <select id="condition">
+      <option value="ok">Accepted for review</option><option value="denied">Permission withdrawn</option>
+      <option value="expired">Expired request</option><option value="changed">Source changed</option>
+      <option value="failed">Save failed</option>
+    </select>
+    <p><label><input id="consent" type="checkbox"> Allow this simulated attachment</label></p>
+    <div class="row"><button id="save" class="primary">Simulate save</button><button id="return">Return</button></div>
+    <div id="notice" role="status"></div>
+  </article>
+</section>
+<small>This fixture uses synthetic reading states and mock saves. It never opens a camera, records media or sends a reply. Reload to erase all state. Only the source links leave this page.</small>
+</main>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const revision = 'd7ce4e974226651844945ece38270d609c30c0f0';
+const base = 'https://github.com/FOUNDUPS/Foundups-Agent/blob/' + revision + '/modules/foundups/';
+for (const link of document.querySelectorAll('[data-file]')) {
+  link.href = base + link.dataset.file;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+}
+const passages = [
+  'An HPC link selects the HPC view of the shared Vote component. A new, unknown view falls back to Vote.',
+  'A later jump to another part of the same page should leave the reader’s handwritten draft intact.'
+];
+const readers = {
+  HPC: {view:'Paper', passage:1, time:37},
+  Vote: {view:'Paper', passage:2, time:54}
+};
+let caller = 'HPC', inspection = '', request = null, sequence = 0;
+const replies = new Map();
+function target() {
+  const r = readers[caller];
+  const point = r.view === 'Paper' ? '§' + r.passage : r.time + 's';
+  return [caller, 'vote.contact', revision, r.view, point].join('|');
+}
+function label() { return target().replace(revision, revision.slice(0,7)).split('|').join('  /  '); }
+function current() { return [...replies.values()].filter(x => x.target === target()); }
+function draw() {
+  const r = readers[caller], view = inspection || r.view;
+  el('path').textContent = caller + '   /   Vote contact   /   ' + revision.slice(0,7);
+  for (const b of document.querySelectorAll('[data-caller]')) b.setAttribute('aria-pressed', String(b.dataset.caller === caller));
+  for (const b of document.querySelectorAll('[data-view]')) {
+    const on = b.dataset.view === view;
+    b.setAttribute('aria-pressed', String(on));
+    el(b.dataset.view).hidden = !on;
+  }
+  el('passage').textContent = passages[r.passage - 1];
+  el('time').value = r.time;
+  el('position').textContent = (inspection ? 'Return to ' : '') + label();
+  el('back').hidden = !inspection;
+  el('reply').hidden = !!inspection;
+  const list = current();
+  el('responses').hidden = !!inspection || !list.length;
+  if (!list.length) return;
+  const last = list[list.length - 1];
+  el('count').textContent = list.length + (list.length === 1 ? ' reply' : ' replies');
+  el('attachment').textContent = 'Latest · ' + last.duration + ' seconds · ' + label() + ' · pending review';
+  el('value').textContent = last.rating === null ? 'Unrated' : 'Your rating ' + last.rating;
+  for (const b of el('score').children) b.setAttribute('aria-pressed', String(Number(b.value) === last.rating));
+}
+for (const b of document.querySelectorAll('[data-caller]')) b.onclick = () => {
+  caller = b.dataset.caller; inspection = ''; draw();
+};
+for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => {
+  const name = b.dataset.view;
+  inspection = ['Module','Skill'].includes(name) ? name : '';
+  if (!inspection) readers[caller].view = name;
+  draw();
+};
+el('another').onclick = () => { readers[caller].passage = 3 - readers[caller].passage; draw(); };
+el('time').oninput = e => { readers[caller].time = Number(e.target.value); draw(); };
+el('back').onclick = () => {
+  inspection = ''; draw();
+  document.querySelector('[data-view="' + readers[caller].view + '"]').focus();
+};
+el('reply').onclick = () => {
+  request = {id:++sequence, target:target(), y:window.scrollY};
+  el('origin').textContent = label();
+  el('condition').value = 'ok'; el('length').value = 42;
+  el('consent').checked = false; el('notice').textContent = '';
+  el('save').textContent = 'Simulate save';
+  el('reader').hidden = true; el('studio').hidden = false; el('length').focus();
+};
+el('save').onclick = () => {
+  const msg = el('notice');
+  if (replies.has(request.id)) {
+    msg.textContent = 'Already saved. One receipt for this request.'; return;
+  }
+  if (!el('length').checkValidity() || !el('length').value) {
+    msg.textContent = 'Choose a whole number from 1 to 60.'; return;
+  }
+  if (!el('consent').checked) { msg.textContent = 'Consent required. Nothing saved.'; return; }
+  if (el('condition').value !== 'ok' || target() !== request.target) {
+    msg.textContent = 'Nothing saved. Return to the source and try again.';
+    request.closed = true;
+    return;
+  }
+  if (request.closed) { msg.textContent = 'Request closed. Return to the source.'; return; }
+  replies.set(request.id, {target:request.target, duration:el('length').valueAsNumber, rating:null});
+  msg.textContent = 'Saved for simulated review. Nothing published.';
+  el('save').textContent = 'Retry same save';
+};
+el('return').onclick = () => {
+  el('reader').hidden = false; el('studio').hidden = true; draw();
+  el('reply').focus({preventScroll:true}); window.scrollTo(0,request.y); request = null;
+};
+function rate(value) { const list = current(); list[list.length - 1].rating = value; draw(); }
+for (let n=-3; n<=3; ++n) {
+  const b = document.createElement('button'); b.value = n; b.textContent = n>0 ? '+'+n : n;
+  b.onclick = () => rate(n); el('score').append(b);
+}
+el('clear').onclick = () => rate(null);
+draw();
+</script>
+</html>
