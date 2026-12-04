@@ -18,17 +18,21 @@ class InventoryTest(unittest.TestCase):
             script = tools / "inventory.py"
             shutil.copyfile(Path(__file__).resolve().parents[1] / "tools" / script.name, script)
 
-            def git(*args):
-                return subprocess.check_output(["git", "-C", str(root), *args])
+            def git(*args, data=None):
+                return subprocess.check_output(["git", "-C", str(root), *args], input=data)
 
             git("init", "--quiet")
             names = ["case A.md", "case\tB.md"]
-            for name in names:
-                (root / name).write_bytes(b"one component\n")
+            (root / names[0]).write_bytes(b"one component\n")
             git("add", ".")
-            git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
-                "commit", "--quiet", "-m", "freeze fixture")
-            commit = git("rev-parse", "HEAD").decode().strip()
+            # Keep the tab in the Git tree even on hosts that forbid it in filenames.
+            tree = git("write-tree").decode().strip()
+            entries = git("ls-tree", "-z", tree)
+            blob = git("rev-parse", ":" + names[0]).strip()
+            extra = b"100644 blob " + blob + b"\t" + names[1].encode() + b"\0"
+            frozen = git("mktree", "-z", data=entries + extra).decode().strip()
+            commit = git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                         "commit-tree", frozen, "-m", "freeze fixture").decode().strip()
             (root / names[0]).write_text("working copy edit")
             (root / "scratch.md").write_text("untracked")
             command = [sys.executable, str(script), commit]

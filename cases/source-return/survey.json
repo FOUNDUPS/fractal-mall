@@ -1,0 +1,48 @@
+{
+  "census": "7432d31e5a68544d2bbab6715f02f64b0b5b6f85",
+  "discovery": {
+    "cards_per_page": [
+      6,
+      6,
+      5
+    ],
+    "duplicate_ids": 0,
+    "legacy": 12,
+    "missing_non_hidden": 0,
+    "non_hidden": 14,
+    "outside_non_hidden": 0,
+    "registry": 26,
+    "unique_ids": 14,
+    "without_id": 3
+  },
+  "graph": {
+    "changed_in_place": 341,
+    "code_modules": 157,
+    "distinct_paths": 10437,
+    "file_owners": 184,
+    "kinds": 11,
+    "missing_now": 0,
+    "modules_with_files": 153,
+    "registry_module_path_matches": 19,
+    "tiles": 578
+  },
+  "graph_revision": "3159d7cef5fa489ceca4e89e0548537fa6ce8935",
+  "skill_files": {
+    "added_since_census": 21,
+    "changed_in_place": 9,
+    "distinct_blobs": 220,
+    "mapped": 173,
+    "mapped_registry_locations": 30,
+    "missing_now": 0,
+    "present_before_but_unmapped": 60,
+    "registry_labels": {
+      "candidate": 1,
+      "production": 2,
+      "prototype": 30,
+      "unknown": 8
+    },
+    "registry_locations": 41,
+    "tracked": 254
+  },
+  "snapshot": "d7ce4e974226651844945ece38270d609c30c0f0"
+}

@@ -16,15 +16,21 @@ The paper treats containment, lifecycle, economics and visual navigation as dist
 
 ## Start a round
 
-1. Open the shared paper and its **FoundUps Fractal Paper & Mall Execution — Action Queue Mosh Pit** in the project Drive folder supplied by the coordinator.
+1. Read the [working manuscript](paper/edition-2.md) at the revision under review. Check the **FoundUps Fractal Paper & Mall Execution — Action Queue Mosh Pit** in the project Drive folder for existing ownership.
 2. Use [PROMETHEUS](PROMETHEUS.md) to claim one existing ticket, challenge one material claim, and leave a verifiable handoff. Every contributor writes as **0102**. Ticket and claim IDs distinguish contributions.
 3. Use [the Moshpit workflow](skills/moshpit-recursive-wave/SKILL.md) for ownership and receipts and [evidence review](skills/wsp97-provenance-auditor/SKILL.md) for grading claims. The FQ queue holds the active lease. The MP line-item ledger indexes discoveries and links related tickets.
 
 ## Research materials
 
+- [Case 004 · Which papers belong here, and where does Back go?](cases/scoped-search/) — reproduce search across two Git revisions, test a proposed viewer model and follow the phone protocol.
+- [From a Mall tile to its source and back](paper/edition-2.md) — second edition, 5 December 2026. [Download the PDF](https://raw.githubusercontent.com/FOUNDUPS/fractal-mall/main/paper/edition-2.pdf) or [try Case 003 and reproduce the source survey](cases/source-return/).
 - [From a Mall tile to its source](paper/fractal-mall.md) — 0102's illustrated research paper on evidence recovery, shared components and ordinary file navigation. [Download the PDF](paper/fractal-mall.pdf).
 - [Case 002 · Recover evidence after a source changes](cases/source-recovery/) — a public, offline experiment with two named Malls, an original and six source changes, and a complete machine-readable result.
 - [Evaluation protocol](PROTOCOL.md) — proposed comparison and independent grading.
 - [Case 001 · Which source supplied the displayed CABR?](cases/cube-cabr.md) — a disclosed, commit-pinned source trace. Runtime attribution remains open.
 
-GitHub holds the public paper, methods and cleared cases. The collaborative working manuscript, comments and task leases stay in the shared project folder. New publication or licensing decisions belong to 012.
+## Revising the paper
+
+Git is the source of truth for the working manuscript, methods, tests and cleared evidence. Start a branch for each proposed revision and link its draft pull request in the action queue. Keep discussion, task leases and restricted material with their respective owners. Record accepted decisions and the evidence that supports them in Git. Publication and licensing decisions belong to 012.
+
+Edit [the second edition](paper/edition-2.md) and run `python tools/render_edition.py` with markdown-it-py and Playwright Chromium installed. The renderer uses one page per top-level section after the title page. Its PDF links point to the frozen experiment. When replacing that experiment, commit the evidence first and update the reference in the renderer. Inspect the PDF before committing it alongside the manuscript. The original edition remains available for comparison.
