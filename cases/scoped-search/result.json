@@ -1,0 +1,111 @@
+{
+  "mainIndex": {
+    "tracked": 12866,
+    "indexed": 10437,
+    "overlap": 10437,
+    "outsideIndex": 2429,
+    "absentFromTree": 0
+  },
+  "snapshots": [
+    {
+      "rev": "71225fdb372a7239765631156a4b8aaa5d1c3a87",
+      "graphSource": "3159d7cef5fa489ceca4e89e0548537fa6ce8935",
+      "tiles": 578,
+      "reciprocalPairs": 99,
+      "collection": "tile:opus:papers",
+      "directChildren": 53,
+      "results": [
+        {
+          "query": "papers",
+          "intent": "tile:opus:papers",
+          "ranked": 128,
+          "overlap": 41,
+          "outside": 87,
+          "missing": 12
+        },
+        {
+          "query": "all papers",
+          "intent": "tile:opus:papers",
+          "ranked": 128,
+          "overlap": 41,
+          "outside": 87,
+          "missing": 12
+        },
+        {
+          "query": "research papers",
+          "intent": "tile:opus:papers",
+          "ranked": 18,
+          "overlap": 3,
+          "outside": 15,
+          "missing": 50
+        }
+      ]
+    },
+    {
+      "rev": "06539c8679da0e3c7ad9bc9ec5cc6d050c67fe6f",
+      "graphSource": "cefa7b8d88b456694ed0848776dfe71c3a3cd68c",
+      "tiles": 682,
+      "reciprocalPairs": 122,
+      "collection": "tile:opus:papers",
+      "directChildren": 53,
+      "results": [
+        {
+          "query": "papers",
+          "intent": "tile:opus:papers",
+          "ranked": 128,
+          "overlap": 41,
+          "outside": 87,
+          "missing": 12
+        },
+        {
+          "query": "all papers",
+          "intent": "tile:opus:papers",
+          "ranked": 128,
+          "overlap": 41,
+          "outside": 87,
+          "missing": 12
+        },
+        {
+          "query": "research papers",
+          "intent": "tile:opus:papers",
+          "ranked": 18,
+          "overlap": 3,
+          "outside": 15,
+          "missing": 50
+        }
+      ]
+    }
+  ],
+  "classAction": [
+    {
+      "query": "papers",
+      "visible": 0,
+      "documents": 0,
+      "locked": 0
+    },
+    {
+      "query": "all papers",
+      "visible": 0,
+      "documents": 0,
+      "locked": 0
+    },
+    {
+      "query": "research papers",
+      "visible": 0,
+      "documents": 0,
+      "locked": 0
+    },
+    {
+      "query": "roadmap",
+      "visible": 1,
+      "documents": 1,
+      "locked": 0
+    },
+    {
+      "query": "",
+      "visible": 5,
+      "documents": 4,
+      "locked": 1
+    }
+  ]
+}
