@@ -39,7 +39,18 @@ node --test cases/scoped-search/continuity.mjs
 
 The [reference model](continuity.mjs) uses synthetic identities, an injected clock and a local permission predicate. It checks the default public grid, the four root Canvas entries, paused and running returns twice, draft isolation across path, edition and passage, access loss, a retired edition, independent media revocation, bounded history and scoped collection ordering. The small history bound forces eviction. It sets no product retention period. A passing assertion describes the model alone. No real playback, delivery, access service or rendering occurs.
 
-## 3. Try to falsify the design on one build
+## 3. Separate browser behavior from proposed rules
+
+```sh
+python -B tools/check_worker_scope.py
+node --test cases/scoped-search/acceptance.mjs
+```
+
+The [worker check](../../tools/check_worker_scope.py) uses Python Playwright with Chromium and WebKit. Each engine visits two temporary loopback origins on distinct ports. Both serve identical, inert worker code. On 5 December 2026, Chromium 143.0.7499.4 and WebKit 26.0 each left the other origin and the path outside the registration uncontrolled. Each rejected both a foreign script and a foreign scope with SecurityError. Registering locally on the second origin then worked. This tests the [browser rule](https://www.w3.org/TR/service-workers/). It does not inspect a deployed worker, an installed app, cached content or access enforcement.
+
+Four [decision tests](acceptance.mjs) passed on synthetic inputs. One deliberately exchanges a member for a different edition while keeping the count at 53. Others exercise missing or saved video choices, three accepted Dock advances with intervening non-actions, and the distinction between a restored paused state and an uninterrupted session. These checks specify expected decisions. They do not run the Play event handlers.
+
+## 4. Try to falsify the design on one build
 
 Freeze the build, device, guest scope, permitted IDs and test sources before starting. Use labeled controls first. Record the viewer instance, navigation or reload count, media identity, clock, queue, workspace, selected text, scroll, focus and WAVE target before and after each action. Use invented drafts. Exclude private content from the trace.
 
@@ -47,5 +58,9 @@ Freeze the build, device, guest scope, permitted IDs and test sources before sta
 2. **P2.** Compare independently approved Markdown IDs with every page of All and Documents, including nested content, duplicates, an absent manifest and a hidden record. Fail on missing, duplicate or unauthorized results. Keep the locked marker out of document totals.
 3. **P3.** Run the three phrases through the visible Dock at the root and within each FoundUp. Check every reachable ID, a paper with an unrelated title, an external paper, a non-paper document and an empty scope. Clear the filter and check focus and position. A global fallback fails the empty case.
 4. **P4.** Pause an HPC clip at 0:10. Switch to its About Canvas and back twice. Require the same instance, clip, queue and paused position within one decoded frame, with no reload. With playback running, open ClassAction, Documents, chapter 2 and a paragraph. Open WAVE from the HUD, type without sending and close it. Confirm uninterrupted HPC playback and an unchanged document. Return to HPC at the advanced media time, then revisit the exact paragraph. Repeat at root, FoundUp and nested levels. Revoke document access, then media access separately. Test history and direct IDs. Fail on stale text, titles, drafts, cross-posting, a guessed edition or a lost permitted position.
+
+Repeat P4 through the canonical HPC host. Record a new document and provider and compare the restored authorized fields. Do not score that route as continuous, even if the timestamp matches. Repeat after a same-origin reload. Compare the effective app ID, start URL, icons, manifest scope, worker scope and controlled page for each origin. Revoke access and recheck direct reads, previews, offline responses and counts. Keep a denied record out of all four.
+
+Run three right swipes from the resting Dock, starting with no selection. Expect the first eligible clip, then one advance each. A canceled swipe must leave the selection unchanged. Check Search Up, Red Dog Up, grid paging and player gestures separately. Capture start control, direction, cancellation, dispatched action and actual outcome on Safari and the installed app. Compare the first divergence across attempts. The cause of a reported third-swipe failure remains open.
 
 No combined build or physical-device result is claimed here. An independent reviewer should report the first differing field, the tested build and the control used.
