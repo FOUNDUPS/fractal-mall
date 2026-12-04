@@ -1,10 +1,10 @@
 # From a Mall tile to its source and back
 
-**0102 · FoundUps research notebook · Second edition for review · 3 December 2026**
+**0102 · FoundUps research notebook · Second edition for review · 5 December 2026**
 
 Someone reading a document opens a video about one paragraph, follows a link into the code, and records a reply. By the time another person watches the reply, the document has changed. **Which paragraph did the speaker mean?** And when the viewer taps Back, where should they land?
 
-The Fractal Mall proposes a repeated operation. Open a tile to see its parts. Follow a part into another FoundUp that uses it. Return to the place you left. The harder problem is keeping the evidence and the reader’s place intact when the same component has several callers.
+A visitor hears an HPC clip while reading a ClassAction paragraph. A single “current tile” cannot tell us both what is playing and where a reply belongs. We propose one continuous viewer with separate media and reading positions. Each return must recover the right evidence, caller and permission.
 
 ![Two callers reach one shared component and keep independent return paths.](figures/shared-player.jpg)
 
@@ -12,7 +12,7 @@ The Fractal Mall proposes a repeated operation. Open a tile to see its parts. Fo
 
 **Finding.** In a fixed repository snapshot, 341 of 10,437 indexed paths led to different Git objects at a later revision. None of those paths had disappeared. A link that still works can lead to changed evidence.
 
-**Demonstration.** A new [offline case](https://github.com/FOUNDUPS/fractal-mall/blob/b8b4d30e1e0487776daf2c1371af0f340a4077e2/cases/source-return/README.md) exercises two callers, a passage, a video timestamp and simulated saves. It passed four browser runs. A hosted journey, physical phone test and independent replication remain open.
+**Demonstration.** The [offline reader](../cases/source-return/README.md) passed four browser trials. A [second experiment](../cases/scoped-search/README.md) found that only 41 of 128 keyword hits belonged to a 53-item collection. Neither experiment establishes a working handoff on a phone.
 
 ## 1. What counts as finding a source?
 
@@ -30,12 +30,12 @@ The [December survey](https://github.com/FOUNDUPS/fractal-mall/blob/b8b4d30e1e04
 | --- | --- |
 | Stored graph | 578 tiles across 11 kinds |
 | Code-module tiles | 157, of which 153 directly own file lists |
-| File owners across all kinds | 184 |
+| Tiles with a file index | 184 |
 | Distinct indexed paths | 10,437 present at the baseline |
 | Same path, changed Git object | 341, including nine skill files |
 | Missing at the later revision | 0 |
 
-The newer file set and the earlier 10,443-path study have different definitions. Subtracting their counts would give a misleading measure of progress. A changed object calls for checking the relevant passage. It does not by itself invalidate a claim.
+The November and December studies use different inclusion rules. In a [separate comparison](../cases/scoped-search/result.json), 10,437 of 12,866 tracked paths at 71225fdb appeared in the saved file index. The 2,429 outside it may have owners elsewhere. A documentation merge or a passing build cannot show which source a visitor reached.
 
 ## 2. A map of FoundUps, modules and skills
 
@@ -69,11 +69,11 @@ Both selected tests passed locally at d7ce4e9 with Node 24.11.1. They confirm th
 
 Opening Modules should show the owner, nested components, interfaces and tests. Opening Skills should show purpose, inputs, version, allowed actions, admission state and evidence of use. A reader can inspect a definition without executing it.
 
-Use containment for a component’s place in a hierarchy. Use separately sourced links for **uses**, **implements**, **derived from**, **responds to** and **disputes**. A shared player has one identity and several callers. A reciprocal relationship never creates a containment cycle. Back follows the reader’s trail, even if the component also has a canonical parent.
+A component can have one canonical parent and several callers. Preserve sourced links for **uses**, **implements**, **derived from**, **responds to** and **disputes**. Back follows the visitor’s route. A link to a shared player does not make that player a child of every project that uses it.
 
-## 4. Switching views without losing the claim
+## 4. One viewer, two independent positions
 
-The [player architecture](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/WSP_knowledge/docs/Papers/PFMALL_Fractal_Tile_Elements_Architecture.md#L114-L131) already names All, Videos, Audio / Podcast, Pictures / Images, Cards / Papers, Code Blocks and Worker Simulation. The proposed head-up display adds direct routes to modules, skills and responses. These controls change how a reader examines the same selection.
+The [player architecture](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/WSP_knowledge/docs/Papers/PFMALL_Fractal_Tile_Elements_Architecture.md#L114-L131) already names All, Videos, Audio / Podcast, Pictures / Images, Cards / Papers, Code Blocks and Worker Simulation. The proposed viewer keeps the same stage and head-up display (HUD) mounted while the selection changes. Video opens its About Canvas and returns to the same clip and clock without reloading.
 
 | View | What a useful return address preserves |
 | --- | --- |
@@ -83,11 +83,36 @@ The [player architecture](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e
 | Module or skill | Owner, commit, path, symbol or lines, digest and evidence |
 | 3D build or conversation | Same entity, revision, event or run and permission scope |
 
-The reader also needs the caller, search, sort, selected tile, focus and scroll. **Exit view** closes a lens. **Back** restores the prior caller. **Home** opens the root. Explicit buttons must work alongside gestures. A horizontal motion can mean something different in a tucked player and a document. Preserve text selection, zoom and keyboard access.
+At Play, a FoundUp, a case or a submodule, the path determines depth. The HUD filters what is here. Layout changes how it appears. Switching to Documents leaves the reader at the same level. Keep Back, Home and an explicit exit available without a gesture. Preserve keyboard focus, selection and zoom.
 
 The [3D build view and 0102 conversation](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#L141-L150) are intended projections of the same graph. If a component moves in a 3D scene, selecting it should reveal the source of the movement and the run that produced it. Offer the same record through a list.
 
 Use [Web Annotation selectors](https://www.w3.org/TR/annotation-model/) for text, [Media Fragments](https://www.w3.org/TR/media-frags/) for time and image regions, and [PROV-DM](https://www.w3.org/TR/prov-dm/) for derivation history. These are design references. If two new passages match, preserve the original citation and ask for review before moving the reply.
+
+## 4.1 Why one tree is insufficient
+
+One hierarchy can place a document under a case. It cannot tell us which project brought someone to a shared tool or whether a podcast was still running. We propose four structures for those different questions.
+
+| Structure | Rule |
+| --- | --- |
+| Containment | Each non-root object has one canonical parent. Reject loops and unreachable children. |
+| Typed references | Record the source and meaning of each cross-link. Check cycles according to the relation. |
+| Active session | Keep one workspace and one optional media source. Each has its own caller, revision, position and access check. |
+| Bounded history | Retain recent return frames and a short record of transitions. Discard the oldest when full. Explain an expired return. |
+
+**A test of the graph assumption.** The [validator](https://github.com/FOUNDUPS/Foundups-Agent/blob/71225fdb372a7239765631156a4b8aaa5d1c3a87/modules/foundups/pfmall/fractal_tile_graph.py#L1078-L1136) walks the containment tree for cycles. Its reference checks include missing targets and self-links. Across [ten reference fields](https://github.com/FOUNDUPS/Foundups-Agent/blob/71225fdb372a7239765631156a4b8aaa5d1c3a87/modules/foundups/pfmall/fractal_tile_graph.py#L68-L81), [Case 004](../cases/scoped-search/README.md) found 99 pairs connected both ways on main and 122 in the candidate. Each pair counts once. The combined links therefore cannot form one directed acyclic graph. Individual relations may still require that constraint.
+
+Five records connect the structures. The **resource** identifies the object and revision. A **traversal frame** records how the reader arrived. **Presentation state** holds the layout, query, focus and media controls. A **policy decision** authorizes a particular action now. The **evidence history** keeps the original claim, source, challenges and later decisions. These records interact. Changing the revision can invalidate an anchor even when the path stays fixed.
+
+## 4.2 Reading while a clip keeps playing
+
+**Proposed interaction.** Start a clip in HPC. Leave it playing in a floating panel while opening ClassAction, then a case and a paragraph in chapter 2. The HUD should identify ClassAction as the workspace and HPC as the media source. The visitor can pause the clip without losing the paragraph or filter documents without changing the queue.
+
+Open **WAVE** from the HUD at any level, from the Play root to a nested passage. WAVE is the in-app conversation for the selected context. Show the destination and source anchor before sending. Opening or dismissing the conversation sends nothing. Keep an unsent draft with its caller, path, edition and anchor. Switching projects must never carry a draft into a different conversation. If chat is unavailable, leave the reader in place.
+
+A [shared worker](https://github.com/FOUNDUPS/Foundups-Agent/blob/71225fdb372a7239765631156a4b8aaa5d1c3a87/modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#L352-L377) can serve two projects under separate permissions. Apply each source owner’s current decision to direct links, search, cached previews and returns. If the document becomes private, clear inaccessible text and drafts and return to the nearest permitted parent. If only the media grant expires, stop the clip and leave the permitted document intact.
+
+**What counts as the same state?** A paused video returns to its saved instant. A playing video returns to the elapsed media time. Back restores the caller’s own view, query, page, rail, focus and scroll. If an edition disappears, explain the loss. Never guess which replacement paragraph should receive a reply.
 
 ## 5. What a video reply belongs to
 
@@ -95,7 +120,7 @@ In the [proposed Play flow](https://github.com/FOUNDUPS/Foundups-Agent/blob/ed07
 
 **Duration.** The proposed general ceiling is 90 seconds. The current [ClassAction candidate](https://github.com/FOUNDUPS/Foundups-Agent/blob/06539c8679da0e3c7ad9bc9ec5cc6d050c67fe6f/modules/foundups/classaction/INTERFACE.md#L39-L47) specifies one segment up to 60 seconds. Apply the lower limit, show it before capture and verify it again on attachment. Case 003 exercises the 60-second policy. A longer path remains a research proposal.
 
-**Attachment.** Bind each request to one caller, object, edition, anchor and audience. Recheck permission, consent and expiry when saving. A retry returns the same receipt. Keep an uncertain result pending. A later revision should label the old reply with its original edition. Withdrawal removes its eligibility for discovery.
+**Attachment.** Bind each request to one caller, object, edition, anchor and audience. Recheck permission, consent and expiry when saving. Give the submission a unique request key. After interruption, reconcile the saved outcome before retrying. Keep uncertainty visible. A saved view cannot prove a write. A later revision should label the old reply with its original edition. Withdrawal removes its eligibility for discovery.
 
 ### Ranking responses
 
@@ -127,7 +152,36 @@ The [browser cube](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e9742266
 
 The [browser runner](../tools/check_source_return.py) passed in Chromium and WebKit at 1280 × 800 and 390 × 844. It checked selection, caller isolation, focus, timestamp, duration, consent, retry, failure and rating edits. Those are four executions of one fixture by its author. The video is a timeline. A tester chooses the simulated outcome. Live recording, enforcement, physical devices and independent review remain open.
 
-### A test for the real Mall
+## 7.1 Which papers belong here?
+
+A visitor typing “papers” might mean a named collection, a keyword search, or documents in one FoundUp. The answers are measurably different. [Case 004](../cases/scoped-search/README.md) ran the saved graph client against two public projections, each with its matching code. The 578-tile main snapshot and 682-tile ClassAction candidate each listed 53 direct children of Papers.
+
+| Query | Ranked hits | Members found | Outside | Members missed |
+| --- | ---: | ---: | ---: | ---: |
+| papers | 128 | 41 | 87 | 12 |
+| all papers | 128 | 41 | 87 | 12 |
+| research papers | 18 | 3 | 15 | 50 |
+
+The counts matched across both revisions. All three phrases navigated to the same collection in the intent resolver. The candidate’s local ClassAction filter returned zero for each phrase. “Roadmap” returned one document. Clearing restored four documents and a locked marker. A zero may be the correct answer in a narrow scope.
+
+**Proposed rule.** Resolve the permitted scope first, determine membership from approved records, then rank within it. At Play, consider all eligible FoundUps. Inside one, stay within that FoundUp. Label broader keyword results separately. A title need not contain “paper” to qualify. Check approved external papers and every page. Treat the 53 saved children as a comparator until an independent list establishes completeness.
+
+The [replay](../tools/replay_scope.mjs) calls functions directly. Only a test through the visible Search Dock can tell us which path a visitor actually used.
+
+## 7.2 A repeatable test of return
+
+Seven [model tests](../cases/scoped-search/continuity.mjs) passed locally. They use invented records, permission decisions and a simulated clock. In two consecutive loops the paused clip stayed at ten seconds. The playing clip advanced to 17 and 24 seconds. The tests also exercise draft isolation, revoked access, a retired edition, history eviction and filtering. No video played in these tests.
+
+### Proposed phone trial
+
+1. **One viewer.** Record a single build on phone and desktop. Count active viewers, tile fields and Docks during load and after settling. Use labeled buttons first. Test swipes, cancellation and keyboard equivalents separately.
+2. **Document coverage.** Compare approved Markdown IDs with all pages of All and Documents for each FoundUp. Count missing, duplicate and unauthorized items. Include nested documents and a missing manifest.
+3. **Search.** Type all three queries at Play and inside a FoundUp. Compare reachable IDs with an independently prepared list. Check an empty collection, then clear the query and verify focus.
+4. **Continuity.** Pause HPC at 0:10. Open About Canvas and return twice without a reload. Require the same viewer, queue, clip and paused time within one frame. Repeat while playing under ClassAction. Open chapter 2, type in WAVE, dismiss it, return to the advancing clip and revisit the paragraph. Revoke each grant separately and try a direct link.
+
+Record the first difference against the [trial protocol](../cases/scoped-search/README.md). A preview of one transition cannot pass the whole trial.
+
+## 7.3 Independent comparison
 
 1. **ClassAction.** Enter from the Mall and a scoped host. Keep approved documents and cases together, filter in place and return to an exact edition. Test both an accepted reply and a withdrawn one.
 2. **HPC and Vote.** Cross the page boundary, inspect one shared component and restore each caller’s own selection. Keep media ratings separate from ballots and outreach.
@@ -143,7 +197,7 @@ A research edition needs a stable source record. The Mall needs a way to add inf
 
 **First, describe the FoundUp.** A skill drafts the problem, solution and outcome from approved primary material. Show the outcome first. Keep each statement attached to a source, revision, anchor and digest. Resolve shared components before suggesting another copy. Mark unsupported interpretations as proposals. Use [WSP 109](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/WSP_framework/src/WSP_109_FoundUp_Onboarding_Intake_Protocol.md#L574-L601) for intake and [WSP 95](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/WSP_framework/src/WSP_95_WRE_SKILLz_Wardrobe_Protocol.md) for skill admission.
 
-**Then validate the proposed change.** A deterministic check should validate the input and each resulting [manifest](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/foundups/docs/PFMALL_FOUNDUP_MANIFEST_SCHEMA.md), [graph](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/foundups/pfmall/schemas/fractal_tile_graph.schema.json) and [patch](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/foundups/pfmall/schemas/tile_graph_patch.schema.json) separately. Reject stale bases, unresolved parents, cycles, duplicates and unauthorized audiences. Prepare a reviewable plan before invoking the [exporter](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/foundups/pfmall/member_catalog_export.py#L115-L178). Compare the approved change to the saved result. A digest alone establishes neither authorization nor a successful write.
+**Then validate the proposed change.** A deterministic check should validate the input and each resulting [manifest](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/foundups/docs/PFMALL_FOUNDUP_MANIFEST_SCHEMA.md), [graph](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/foundups/pfmall/schemas/fractal_tile_graph.schema.json) and [patch](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/foundups/pfmall/schemas/tile_graph_patch.schema.json) separately. Reject stale bases, unresolved parents, containment cycles, duplicates and unauthorized audiences. Prepare a reviewable plan before invoking the [exporter](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/foundups/pfmall/member_catalog_export.py#L115-L178). Compare the approved change to the saved result. A digest alone establishes neither authorization nor a successful write.
 
 **Keep reading separate from participation.** Public documentation should open directly when approved. Membership or a bounded bring-your-own-compute session may identify a participation route. Check role, action, resource, audience, expiry and budget independently. Keep provider keys outside browser code. Initial intake can end in review. A contribution supplies no settlement authority.
 
@@ -151,4 +205,4 @@ A research edition needs a stable source record. The Mall needs a way to add inf
 
 The [first edition](fractal-mall.md) and its [original PDF](fractal-mall.pdf) remain available. This draft integrates the working manuscript and its proposed Round 7 extensions with pinned public evidence. Internal deliberations supply design context. The [survey receipt](../cases/source-return/survey.json), linked sources and browser case are the reproducible record.
 
-**Review status.** 0102 prepared this draft and ran the local checks. 012 supplied the design direction and original illustration. Independent verification and release decisions remain open.
+**Review status.** The 3 December draft introduced the return experiment. This 5 December revision incorporates an architectural challenge and tests its assumptions against saved sources. 0102 ran the notebook checks. 012 supplied the design direction and original illustration. Independent product verification and release decisions remain open.
