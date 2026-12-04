@@ -37,7 +37,7 @@ For the candidate only, invoke the [child builder](https://github.com/FOUNDUPS/F
 node --test cases/scoped-search/continuity.mjs
 ```
 
-The [reference model](continuity.mjs) uses synthetic identities, an injected clock and a local permission predicate. It checks paused and running returns twice, draft isolation across path, edition and passage, access loss, a retired edition, independent media revocation, bounded history and scoped collection ordering. The small history bound forces eviction. It sets no product retention period. A passing assertion describes the model alone. No real playback, delivery, access service or rendering occurs.
+The [reference model](continuity.mjs) uses synthetic identities, an injected clock and a local permission predicate. It checks the default public grid, the four root Canvas entries, paused and running returns twice, draft isolation across path, edition and passage, access loss, a retired edition, independent media revocation, bounded history and scoped collection ordering. The small history bound forces eviction. It sets no product retention period. A passing assertion describes the model alone. No real playback, delivery, access service or rendering occurs.
 
 ## 3. Try to falsify the design on one build
 

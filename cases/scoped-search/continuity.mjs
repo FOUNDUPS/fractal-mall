@@ -164,3 +164,25 @@ test('scope precedes membership and rank, including off-title papers and empty s
   assert.deepEqual(papers('HPC'), ['a']);
   assert.deepEqual(papers('Empty'), []);
 });
+
+test('Play defaults to every public venture and root Canvas stays at the root', () => {
+  const projects = [
+    {id: 'HPC', public: true}, {id: 'ClassAction', public: true},
+    {id: 'hidden', public: false}, {id: 'other', public: true},
+  ];
+  const docs = [
+    ['readme', 'Play', true], ['roadmap', 'Play', true], ['vision', 'Play', true],
+    ['papers', 'Play', true], ['internal', 'Play', false], ['overview', 'ClassAction', true],
+  ];
+  const v = new Visit(() => true);
+  const list = () => v.frame.view === 'All'
+    ? projects.filter(p => p.public).map(p => p.id)
+    : docs.filter(([, scope, visible]) => scope === v.frame.path.at(-1) && visible)
+      .map(([id]) => id);
+  assert.deepEqual(list(), ['HPC', 'ClassAction', 'other']);
+  v.go({...root, view: 'Canvas'});
+  assert.deepEqual(v.frame.path, ['Play']);
+  assert.deepEqual(list(), ['readme', 'roadmap', 'vision', 'papers']);
+  v.back();
+  assert.deepEqual(list(), ['HPC', 'ClassAction', 'other']);
+});
