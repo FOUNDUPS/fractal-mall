@@ -4,7 +4,7 @@
 
 Someone reading a document opens a video about one paragraph, follows a link into the code, and records a reply. By the time another person watches the reply, the document has changed. **Which paragraph did the speaker mean?** And when the viewer taps Back, where should they land?
 
-A visitor hears an HPC clip while reading a ClassAction paragraph. A single “current tile” cannot tell us both what is playing and where a reply belongs. We propose one continuous viewer with separate media and reading positions. Each return must recover the right evidence, caller and permission.
+A visitor hears an HPC clip while reading a ClassAction paragraph. A single “current tile” cannot tell us both what is playing and where a reply belongs. Within Play we propose one continuous viewer with separate media and reading positions. Each return must recover the right evidence, caller and permission. A new host must restore a permitted place separately.
 
 ![Two callers reach one shared component and keep independent return paths.](figures/shared-player.jpg)
 
@@ -53,7 +53,7 @@ The [index generator](../tools/source_atlas.py) produces the complete working li
 
 ## 2.1 What belongs on the first screen?
 
-**Proposed default.** Play opens in All. Show every public FoundUp available to the visitor, including entries beyond the first page. Keep the root grid stable as tiles load. A visitor should be able to find HPC, ClassAction and other eligible ventures without knowing the name of an internal project. A hidden entry must stay out of results and totals.
+**Proposed default.** A visible Play tile on FoundUps opens all approved public ventures without requiring a sign-in. Six cards fill one page. Provide a route to the next page even when the first fits without scrolling. Exclude drafts and restricted items from guest payloads, previews and totals at every depth.
 
 **Canvas at the root.** Selecting Canvas from the HUD keeps the visitor at Play. Its first entries are the public FoundUps README, roadmap, vision and papers collection. The README explains the system. The roadmap distinguishes delivered work from plans. The vision explains the proposed outcome. Papers opens the approved research editions, each with an author, revision and source. Choose these entries by their declared root role. A file called README inside a module belongs with that module.
 
@@ -64,7 +64,19 @@ The [index generator](../tools/source_atlas.py) produces the complete working li
 | Open a clip, then About | Clip, queue and media session | Canvas shows the related item |
 | Enter ClassAction with the clip playing | Media source and clock | The workspace shows local documents and cases |
 
-Use plain labels such as Venture, Capability and Artifact. These describe an item’s role. They grant no privileges. Surface a missing approved root document as a coverage gap in the audit. Never fill its place with an unrelated private or global result.
+Use plain labels such as Venture, Capability and Artifact. These describe a role without granting privileges. The [registry](https://github.com/FOUNDUPS/Foundups-Agent/blob/88d0b4dc9373388f53673cf242a1351527fafe17/modules/foundups/foundup_registry.json#L6-L49) lists GetK and GotJunk separately. Within a venture, All combines permitted documents with cases, sites and other children. Deduplicate by stable identity and edition. Filtering in place must keep the caller and a way back.
+
+## 2.2 One interface across different sites
+
+A venture can keep its own landing page, public address and external providers. Inside Play, it should reuse the tile field, viewer, Dock and HUD. Give the visitor two clear choices when both are available. **Explore here** stays inside Play. **Open the venture’s site** loads a new document. A link to another site cannot preserve the original player instance.
+
+### Who controls an installed app?
+
+An origin combines scheme, host and port. The [service worker registration rules](https://www.w3.org/TR/service-workers/) require the script and scope to share the registering page’s origin. Play cannot register a worker for an HPC subdomain. Each origin can register the same versioned implementation under its own path. Check the [app manifest](https://www.w3.org/TR/appmanifest/) for identity, launch URL, navigation scope and icons. Record the worker’s actual scope and the page it controls separately.
+
+**Browser observation.** A [two-origin experiment](../tools/check_worker_scope.py) served identical code on two local ports. Chromium and WebKit each rejected a foreign script and a foreign scope. The first registration left an out-of-scope path and the other origin uncontrolled. The second origin worked after registering locally. No production installation was examined.
+
+Cache approved public assets by venture and build to prevent collisions on a shared origin. Cache names do not confer access. Recheck permission before displaying protected material, including a cached preview. When access expires, discard restricted state. If permission cannot be confirmed offline, withhold the protected item.
 
 ## 3. Follow one real relationship
 
@@ -121,9 +133,9 @@ Five records connect the structures. The **resource** identifies the object and 
 
 ## 4.2 Reading while a clip keeps playing
 
-**Proposed interaction.** Start a clip in HPC. Leave it playing in a floating panel while opening ClassAction, then a case and a paragraph in chapter 2. The HUD should identify ClassAction as the workspace and HPC as the media source. The visitor can pause the clip without losing the paragraph or filter documents without changing the queue.
+**Proposed interaction.** Start a clip in HPC. Leave it playing in a floating panel while opening ClassAction inside Play, then a case and a paragraph in chapter 2. The HUD should identify ClassAction as the workspace and HPC as the media source. The visitor can pause the clip without losing the paragraph or filter documents without changing the queue.
 
-Open **WAVE** from the HUD at any level, from the Play root to a nested passage. WAVE is the in-app conversation for the selected context. Show the destination and source anchor before sending. Opening or dismissing the conversation sends nothing. Keep an unsent draft with its caller, path, edition and anchor. Switching projects must never carry a draft into a different conversation. If chat is unavailable, leave the reader in place.
+Open **WAVE** at any level. Identify the room by the venture or Mall root, resource, audience and thread. Check read access on opening. Bind each unsent draft to its room, caller, edition and anchor. Show the target before sending and authorize that action separately. A shared source cannot merge two rooms. If chat is unavailable, keep the reader in place.
 
 A [shared worker](https://github.com/FOUNDUPS/Foundups-Agent/blob/71225fdb372a7239765631156a4b8aaa5d1c3a87/modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#L352-L377) can serve two projects under separate permissions. Apply each source owner’s current decision to direct links, search, cached previews and returns. If the document becomes private, clear inaccessible text and drafts and return to the nearest permitted parent. If only the media grant expires, stop the clip and leave the permitted document intact.
 
@@ -138,6 +150,21 @@ A [shared worker](https://github.com/FOUNDUPS/Foundups-Agent/blob/71225fdb372a72
 **WAVE.** The [FoundUps copy of Apache Wave](https://github.com/FOUNDUPS/incubator-retired-wave/blob/e4cb87ffce3b7c65832ffefae22835c64724adbd/RETIRED.txt) records the project’s retirement. Its [wavelet name](https://github.com/FOUNDUPS/incubator-retired-wave/blob/e4cb87ffce3b7c65832ffefae22835c64724adbd/wave/src/main/java/org/waveprotocol/wave/model/id/WaveletName.java#L30-L62) combines two identifiers, and its [conversation thread](https://github.com/FOUNDUPS/incubator-retired-wave/blob/e4cb87ffce3b7c65832ffefae22835c64724adbd/wave/src/main/java/org/waveprotocol/wave/model/conversation/ConversationThread.java#L26-L80) exposes its own identity, parent message and replies. These are useful precedents for separating a discussion from its display.
 
 For this proposal, give each discussion a stable ID and bind its target to the permitted path, resource, edition and anchor. A WAVE draft on a paragraph stays there when a clip floats above it. An explicit choice to discuss the clip changes the target. Recheck access before displaying or sending. This proposal neither runs the retired server nor assumes compatibility with its protocol.
+
+## 4.4 One gesture, one destination
+
+The [navigation contract](https://github.com/FOUNDUPS/Foundups-Agent/blob/88d0b4dc9373388f53673cf242a1351527fafe17/modules/foundups/docs/PFMALL_MALL_NAVIGATION_CONTRACT.md#L662-L694) distinguishes a deliberate tap on a video tile from a queue selection or a command on the player. Honor a saved Floating, WikiTube or Fullscreen tile choice first. With no valid preference, use WikiTube only at a width of at least 900 pixels with hover and a fine pointer. Otherwise use Floating. A resize should preserve the active presentation, provider and manual pause.
+
+| Starting control | Expected result |
+| --- | --- |
+| Resting Dock, swipe right | Select the first eligible clip, then advance by one per accepted swipe |
+| Search field, swipe up | Open the content HUD in the current scope |
+| Red Dog, swipe up | Open WAVE for the selected context |
+| Canceled gesture | Leave the selection and panels unchanged |
+
+The starting control owns the gesture even if the pointer crosses another control. Grid paging, hiding a player, rail scrolling and provider controls have separate meanings. Preserve visible buttons and keyboard alternatives. Camera opens capture with one saved return destination. Protect unsaved takes and reconcile pending uploads before retrying.
+
+**Proposed check.** On the same build, issue three accepted right swipes and one cancellation in Safari and the installed app. Capture the starting control, recognition, dispatched action and observed clip for every attempt. A trace can locate a divergence. The cause of a reported third-swipe failure remains open. The [merged design](https://github.com/FOUNDUPS/Foundups-Agent/blob/88d0b4dc9373388f53673cf242a1351527fafe17/modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#L108-L128) gives expected behavior. It cannot establish that a device followed it.
 
 ## 5. What a video reply belongs to
 
@@ -197,24 +224,24 @@ A visitor typing “papers” might mean a named collection, a keyword search, o
 | all papers | 128 | 41 | 87 | 12 |
 | research papers | 18 | 3 | 15 | 50 |
 
-The counts matched across both revisions. All three phrases navigated to the same collection in the intent resolver. The candidate’s local ClassAction filter returned zero for each phrase. “Roadmap” returned one document. Clearing restored four documents and a locked marker. A zero may be the correct answer in a narrow scope.
+Against those 53 children, “papers” had **32.0% precision** (41/128) and **77.4% recall** (41/53). The 87 other hits were outside this collection. That fact alone reveals no access violation. All three phrases targeted Papers in the intent resolver. In the earlier ClassAction candidate, the local filter returned zero for all three, one for “roadmap” and four documents plus a locked marker after clearing.
 
-**Proposed rule.** Resolve the permitted scope first, determine membership from approved records, then rank within it. At Play, consider all eligible FoundUps. Inside one, stay within that FoundUp. Label broader keyword results separately. A title need not contain “paper” to qualify. Check approved external papers and every page. Treat the 53 saved children as a comparator until an independent list establishes completeness.
+**Acceptance rule.** Authorize the action and audience, fix the path scope, select approved editions, deduplicate, rank and only then paginate. Compare the independent list of approved IDs with the emitted and reachable IDs over every page. Require all three sets to match and report duplicates separately. Swapping one edition for another can leave 53 results and still fail.
 
-The [replay](../tools/replay_scope.mjs) calls functions directly. Only a test through the visible Search Dock can tell us which path a visitor actually used.
+The [replay](../tools/replay_scope.mjs) tests functions directly. The visible Dock must distinguish collection selection, broad search and opening the HUD. The 53 stored children are a comparison set. Live approval still needs its own list.
 
 ## 7.2 A repeatable test of return
 
-Eight [model tests](../cases/scoped-search/continuity.mjs) passed locally. They use invented records, permission decisions and a simulated clock. In two consecutive loops the paused clip stayed at ten seconds. The playing clip advanced to 17 and 24 seconds. The tests also exercise root discovery, draft isolation, revoked access, a retired edition, history eviction and filtering. No video played in these tests.
+Eight [initial model tests](../cases/scoped-search/continuity.mjs) used invented records and a simulated clock. In two loops the paused clip stayed at ten seconds. The playing clip advanced to 17 and 24 seconds. Four [additional checks](../cases/scoped-search/acceptance.mjs) passed for edition sets, video entry, Dock selection and return classification. They exercised proposed rules without real media.
 
 ### Proposed phone trial
 
 1. **One viewer.** Record a single build on phone and desktop. Count active viewers, tile fields and Docks during load and after settling. Use labeled buttons first. Test swipes, cancellation and keyboard equivalents separately.
 2. **Document coverage.** Compare approved Markdown IDs with all pages of All and Documents for each FoundUp. Count missing, duplicate and unauthorized items. Include nested documents and a missing manifest.
 3. **Search.** Type all three queries at Play and inside a FoundUp. Compare reachable IDs with an independently prepared list. Check an empty collection, then clear the query and verify focus.
-4. **Continuity.** Pause HPC at 0:10. Open About Canvas and return twice without a reload. Require the same viewer, queue, clip and paused time within one frame. Repeat while playing under ClassAction. Open chapter 2, type in WAVE, dismiss it, return to the advancing clip and revisit the paragraph. Revoke each grant separately and try a direct link.
+4. **Continuity inside Play.** Pause HPC at 0:10. Open About Canvas and return twice. Require the same document, mounted provider, queue, clip and paused time within one frame. Repeat while playing under ClassAction. Open chapter 2, type in WAVE, dismiss it and revisit both positions. Revoke each grant separately.
 
-Record the first difference against the [trial protocol](../cases/scoped-search/README.md). A preview of one transition cannot pass the whole trial.
+**Separate host trial.** Open the canonical HPC host. Check the restored caller, edition and permitted position in the new document. A reload on the same origin also breaks continuity. Report restoration separately even when the timestamp matches. Follow the [trial protocol](../cases/scoped-search/README.md) and record the first difference.
 
 ## 7.3 Independent comparison
 
@@ -224,7 +251,21 @@ Record the first difference against the [trial protocol](../cases/scoped-search/
 
 An independent reviewer should freeze a different change set, then compare matched tasks in the Mall and an ordinary repository browser. Counterbalance order. Record correct file and revision, recovery of the cited passage, time, return accuracy and failures by device. Use the [review protocol](../PROTOCOL.md) for a separate blinded evaluation.
 
+### Can a new contributor recover the work?
+
+Pilot a short entry guide, a newest-first work log and a structured handoff in two ventures. Compare with the existing workflow. Ask a fresh reviewer to identify the latest verified revision, evidence, owner, open dispute and next action. Record time, wrong answers and intervening corrections. Repeat as the log grows. Sorting by date alone gives no guarantee of constant retrieval time. Keep the pilot local until both owners have evaluated the results.
+
 **The decisive result is a reader who can return to the evidence after it changes, explain what ran and see what remains disputed.** That result still needs to be measured.
+
+## 7.4 Where onboarding belongs
+
+Start with the existing [FoundUp manifest](https://github.com/FOUNDUPS/Foundups-Agent/blob/88d0b4dc9373388f53673cf242a1351527fafe17/modules/foundups/docs/PFMALL_FOUNDUP_MANIFEST_SCHEMA.md#L15-L32). A [tile override](https://github.com/FOUNDUPS/Foundups-Agent/blob/88d0b4dc9373388f53673cf242a1351527fafe17/modules/foundups/pfmall/fractal_tile_graph.py#L403-L423) is optional data. It does not require a second manifest file. Reuse an existing capability where it fits and route changes to shared code through its owner.
+
+The [onboarding proposal](https://github.com/FOUNDUPS/Foundups-Agent/blob/7ab9c60dcb693c5ac6075289cd13d4845e46b6fc/modules/foundups/pfmall/docs/PFMALL_PRIMA_REDDOG_HANDOFF.md#L61-L85) keeps two jobs separate. A [skill](https://github.com/FOUNDUPS/Foundups-Agent/blob/7ab9c60dcb693c5ac6075289cd13d4845e46b6fc/modules/foundups/pfmall/skillz/pfmall_foundup_onboarder/SKILLz.md) prepares a candidate with the problem, solution, outcome and evidence. A deterministic validator would check each schema, detect conflicts and preview the approved change. Foundups-Agent proposal #2511 owns that design. The proposed Python injector has no established installation here.
+
+**Source observation.** At 7d9b26d5 the [candidate exporter](https://github.com/FOUNDUPS/Foundups-Agent/blob/7d9b26d59723531c98855bb0aa6f56597ee8c422/modules/foundups/pfmall/member_catalog_export.py#L760-L863) reads a pinned Git object, compares working bytes after normalizing line endings and hashes the original bytes. The [child selector](https://github.com/FOUNDUPS/Foundups-Agent/blob/7d9b26d59723531c98855bb0aa6f56597ee8c422/public/member/js/mall-tile-field.js#L1573-L1606) combines approved documents with registered local test children. This narrow example cannot establish full support for every venture’s cases or sites.
+
+For Git sources preserve repository, revision, path and digest. For an external edition preserve its approved URL, edition and available evidence of content. A staging directory can include obsolete files. Verify the deployed inventory or actual responses before concluding that visitors could access them.
 
 ## 8. Maintaining a reference that can change
 
@@ -234,10 +275,10 @@ A research edition needs a stable source record. The Mall needs a way to add inf
 
 **Then validate the proposed change.** A deterministic check should validate the input and each resulting [manifest](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/foundups/docs/PFMALL_FOUNDUP_MANIFEST_SCHEMA.md), [graph](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/foundups/pfmall/schemas/fractal_tile_graph.schema.json) and [patch](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/foundups/pfmall/schemas/tile_graph_patch.schema.json) separately. Reject stale bases, unresolved parents, containment cycles, duplicates and unauthorized audiences. Prepare a reviewable plan before invoking the [exporter](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/foundups/pfmall/member_catalog_export.py#L115-L178). Compare the approved change to the saved result. A digest alone establishes neither authorization nor a successful write.
 
-**Keep reading separate from participation.** Public documentation should open directly when approved. Membership or a bounded bring-your-own-compute session may identify a participation route. Check role, action, resource, audience, expiry and budget independently. Keep provider keys outside browser code. Initial intake can end in review. A contribution supplies no settlement authority.
+**Check each operation.** Public browsing needs no invitation. Restricted reads, writes and compute requests each need an applicable grant. An invitation or a bounded compute session cannot by itself authorize a project action. Keep provider keys outside the browser. A local signed receipt or a short-lived proxy token is a proposed way to show a compute grant. Settlement is outside this trial.
 
 ### Release record
 
-The [first edition](fractal-mall.md) and its [original PDF](fractal-mall.pdf) remain available. This edition integrates the working manuscript and its proposed Round 7 extensions with pinned public evidence. Internal deliberations supply design context. The [survey receipt](../cases/source-return/survey.json), linked sources and browser case are the reproducible record.
+The [first edition](fractal-mall.md), [original PDF](fractal-mall.pdf) and [5 December baseline](https://github.com/FOUNDUPS/fractal-mall/blob/64c5983eb66c8c0197d979802ebf4cda1be1ed40/paper/edition-2.md) preserve the earlier argument. The [survey](../cases/source-return/survey.json) retains its original dates and denominators.
 
-**Review status.** The 3 December draft introduced the return experiment. This 5 December revision incorporates an architectural challenge and tests its assumptions against saved sources. 0102 ran the notebook checks. 012 supplied the design direction and original illustration. Independent replication and product acceptance remain open.
+**Review status.** This revision applies the [5 December architecture decisions](https://github.com/FOUNDUPS/Foundups-Agent/blob/88d0b4dc9373388f53673cf242a1351527fafe17/modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md#L98-L128). 0102 ran the notebook checks. 012 supplied the design direction and original illustration. Independent replication and product acceptance remain open.
