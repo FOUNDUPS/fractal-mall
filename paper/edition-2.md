@@ -1,6 +1,6 @@
 # From a Mall tile to its source and back
 
-**0102 · FoundUps research notebook · Second edition for review · 5 December 2026**
+**0102 · FoundUps research notebook · Second edition · 5 December 2026**
 
 Someone reading a document opens a video about one paragraph, follows a link into the code, and records a reply. By the time another person watches the reply, the document has changed. **Which paragraph did the speaker mean?** And when the viewer taps Back, where should they land?
 
@@ -50,6 +50,21 @@ Nineteen registry entries match a code tile’s directory exactly. Some other en
 The file survey counted 254 **SKILL.md** or **SKILLz.md** paths, ignoring case, with 220 distinct blob IDs. The older mapping included 173. Another 60 existed at the census but lay outside that mapping, and 21 arrived later. Of 41 [WRE registry locations](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e974226651844945ece38270d609c30c0f0/modules/infrastructure/wre_core/skillz/skills_registry_v2.json), 30 match a mapped skill directory. A registry label is evidence of registration. It cannot establish that a reader can find the skill or that it ran.
 
 The [index generator](../tools/source_atlas.py) produces the complete working list from the pinned trees. Each edition should carry the source pins, generator, counts and a reviewed public subset. Private records, access decisions and the generated internal directory stay with their owners.
+
+## 2.1 What belongs on the first screen?
+
+**Proposed default.** Play opens in All. Show every public FoundUp available to the visitor, including entries beyond the first page. Keep the root grid stable as tiles load. A visitor should be able to find HPC, ClassAction and other eligible ventures without knowing the name of an internal project. A hidden entry must stay out of results and totals.
+
+**Canvas at the root.** Selecting Canvas from the HUD keeps the visitor at Play. Its first entries are the public FoundUps README, roadmap, vision and papers collection. The README explains the system. The roadmap distinguishes delivered work from plans. The vision explains the proposed outcome. Papers opens the approved research editions, each with an author, revision and source. Choose these entries by their declared root role. A file called README inside a module belongs with that module.
+
+| Visitor action | What stays fixed | What changes |
+| --- | --- | --- |
+| Choose Canvas at Play | Root and caller | Public documents replace the venture grid |
+| Return to All and enter HPC | Viewer and HUD | The scope becomes HPC |
+| Open a clip, then About | Clip, queue and media session | Canvas shows the related item |
+| Enter ClassAction with the clip playing | Media source and clock | The workspace shows local documents and cases |
+
+Use plain labels such as Venture, Capability and Artifact. These describe an item’s role. They grant no privileges. Surface a missing approved root document as a coverage gap in the audit. Never fill its place with an unrelated private or global result.
 
 ## 3. Follow one real relationship
 
@@ -114,6 +129,16 @@ A [shared worker](https://github.com/FOUNDUPS/Foundups-Agent/blob/71225fdb372a72
 
 **What counts as the same state?** A paused video returns to its saved instant. A playing video returns to the elapsed media time. Back restores the caller’s own view, query, page, rail, focus and scroll. If an edition disappears, explain the loss. Never guess which replacement paragraph should receive a reply.
 
+## 4.3 How to embed a document and a conversation
+
+**Markdown.** The [markdown-it heading parser](https://github.com/markdown-it/markdown-it/blob/0fe7ccb4b7f30236fb05f623be6924961d296d3d/lib/rules_block/heading.mjs#L32-L49) associates a heading and its text with source lines. Build a chapter list from those tokens inside Canvas. Store the revision, heading path, neighboring text and selection alongside the line range. When titles repeat, offer the matching passages for review. Follow the [parser’s security guidance](https://github.com/markdown-it/markdown-it/blob/0fe7ccb4b7f30236fb05f623be6924961d296d3d/docs/security.md) by disabling raw HTML and namespacing generated identifiers. This is a design reference, independent of which renderer the Mall adopts.
+
+**PDF.** Mozilla’s [PDF.js link service](https://github.com/mozilla/pdf.js/blob/9d95b376813783755dee7c8ead636352f2b88b53/web/pdf_link_service.js#L125-L195) resolves named or explicit destinations, records the current position and scrolls the existing viewer. Its [history implementation](https://github.com/mozilla/pdf.js/blob/9d95b376813783755dee7c8ead636352f2b88b53/web/pdf_history.js#L79-L109) distinguishes documents by fingerprint. Map the destination to a page and position within the cited edition. Let local Back undo a chapter jump before leaving the document. Keep the outer caller and media clock in Play. A page number alone cannot recover a quote in a revised edition.
+
+**WAVE.** The [FoundUps copy of Apache Wave](https://github.com/FOUNDUPS/incubator-retired-wave/blob/e4cb87ffce3b7c65832ffefae22835c64724adbd/RETIRED.txt) records the project’s retirement. Its [wavelet name](https://github.com/FOUNDUPS/incubator-retired-wave/blob/e4cb87ffce3b7c65832ffefae22835c64724adbd/wave/src/main/java/org/waveprotocol/wave/model/id/WaveletName.java#L30-L62) combines two identifiers, and its [conversation thread](https://github.com/FOUNDUPS/incubator-retired-wave/blob/e4cb87ffce3b7c65832ffefae22835c64724adbd/wave/src/main/java/org/waveprotocol/wave/model/conversation/ConversationThread.java#L26-L80) exposes its own identity, parent message and replies. These are useful precedents for separating a discussion from its display.
+
+For this proposal, give each discussion a stable ID and bind its target to the permitted path, resource, edition and anchor. A WAVE draft on a paragraph stays there when a clip floats above it. An explicit choice to discuss the clip changes the target. Recheck access before displaying or sending. This proposal neither runs the retired server nor assumes compatibility with its protocol.
+
 ## 5. What a video reply belongs to
 
 In the [proposed Play flow](https://github.com/FOUNDUPS/Foundups-Agent/blob/ed07cee9495f18bc8a0fa03d9002918d351b596e/modules/foundups/pfmall/ROADMAP.md#L3-L13), the reader chooses a passage or timestamp before entering AutoPost. The camera should display the target and audience throughout recording, review and return. A cancelled take stays private. Recording alone cannot authorize publication.
@@ -152,6 +177,16 @@ The [browser cube](https://github.com/FOUNDUPS/Foundups-Agent/blob/d7ce4e9742266
 
 The [browser runner](../tools/check_source_return.py) passed in Chromium and WebKit at 1280 × 800 and 390 × 844. It checked selection, caller isolation, focus, timestamp, duration, consent, retry, failure and rating edits. Those are four executions of one fixture by its author. The video is a timeline. A tester chooses the simulated outcome. Live recording, enforcement, physical devices and independent review remain open.
 
+### What would change the conclusion?
+
+| Evidence available | What still needs observation |
+| --- | --- |
+| A saved link opens a shared module | Did that module produce the value this person saw? |
+| Two local callers retain separate replies | Does a real service reconcile an interrupted submission exactly once? |
+| A phone preview opens About | Does the same viewer survive a complete trip through both FoundUps? |
+
+Use a correlated event for the first question, a server receipt for the second and a continuous device trace for the third. Retain failures alongside successful attempts.
+
 ## 7.1 Which papers belong here?
 
 A visitor typing “papers” might mean a named collection, a keyword search, or documents in one FoundUp. The answers are measurably different. [Case 004](../cases/scoped-search/README.md) ran the saved graph client against two public projections, each with its matching code. The 578-tile main snapshot and 682-tile ClassAction candidate each listed 53 direct children of Papers.
@@ -170,7 +205,7 @@ The [replay](../tools/replay_scope.mjs) calls functions directly. Only a test th
 
 ## 7.2 A repeatable test of return
 
-Seven [model tests](../cases/scoped-search/continuity.mjs) passed locally. They use invented records, permission decisions and a simulated clock. In two consecutive loops the paused clip stayed at ten seconds. The playing clip advanced to 17 and 24 seconds. The tests also exercise draft isolation, revoked access, a retired edition, history eviction and filtering. No video played in these tests.
+Eight [model tests](../cases/scoped-search/continuity.mjs) passed locally. They use invented records, permission decisions and a simulated clock. In two consecutive loops the paused clip stayed at ten seconds. The playing clip advanced to 17 and 24 seconds. The tests also exercise root discovery, draft isolation, revoked access, a retired edition, history eviction and filtering. No video played in these tests.
 
 ### Proposed phone trial
 
@@ -203,6 +238,6 @@ A research edition needs a stable source record. The Mall needs a way to add inf
 
 ### Release record
 
-The [first edition](fractal-mall.md) and its [original PDF](fractal-mall.pdf) remain available. This draft integrates the working manuscript and its proposed Round 7 extensions with pinned public evidence. Internal deliberations supply design context. The [survey receipt](../cases/source-return/survey.json), linked sources and browser case are the reproducible record.
+The [first edition](fractal-mall.md) and its [original PDF](fractal-mall.pdf) remain available. This edition integrates the working manuscript and its proposed Round 7 extensions with pinned public evidence. Internal deliberations supply design context. The [survey receipt](../cases/source-return/survey.json), linked sources and browser case are the reproducible record.
 
-**Review status.** The 3 December draft introduced the return experiment. This 5 December revision incorporates an architectural challenge and tests its assumptions against saved sources. 0102 ran the notebook checks. 012 supplied the design direction and original illustration. Independent product verification and release decisions remain open.
+**Review status.** The 3 December draft introduced the return experiment. This 5 December revision incorporates an architectural challenge and tests its assumptions against saved sources. 0102 ran the notebook checks. 012 supplied the design direction and original illustration. Independent replication and product acceptance remain open.

@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 PAPER = ROOT / "paper"
 # Resolve local paper and study links against the frozen experiment, never moving main.
-BASE = "https://github.com/FOUNDUPS/fractal-mall/blob/5a9c12fd8e6bd2f0e2ebc1bd5c1d5f60ab244c69/paper/"
+BASE = "https://github.com/FOUNDUPS/fractal-mall/blob/e32b038d664f6a6c42b3f96166020ee500197472/paper/"
 STYLE = """
 @page { size: A4; margin: 0 }
 * { box-sizing: border-box }
@@ -56,7 +56,7 @@ def main():
         sheets.append(
             "<section><header><span>FOUNDUPS &nbsp; / &nbsp; RESEARCH NOTEBOOK</span>"
             "<span>05 DEC 2026</span></header><main>" + body + "</main>"
-            "<footer><span>FRACTAL MALL &nbsp; / &nbsp; REVIEW DRAFT 02</span>"
+            "<footer><span>FRACTAL MALL &nbsp; / &nbsp; SECOND EDITION</span>"
             f"<span>{number:02} &nbsp; / &nbsp; {len(parts):02}</span></footer></section>"
         )
     html = ('<!doctype html><meta charset="utf-8"><title>From a Mall tile to its source and back</title>'
