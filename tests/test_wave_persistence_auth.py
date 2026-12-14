@@ -611,6 +611,60 @@ class WavePersistenceAndAuthTests(unittest.TestCase):
             self.assertIsNone(store.get_head_version(pub_ghost.uri))
             self.assertEqual(store.list_wavelets_for_tenant("ghost_tenant"), [])
 
+    def test_unified_wave_room_store_shares_sqlite_backing_and_revocation(self) -> None:
+        from engine.context import AccessControl, WaveRoomStore
+        from engine.registry import EngineRegistry
+
+        reg = EngineRegistry()
+        acc = AccessControl()
+        acc.grant("alice", "mall", "tile:mall:root")
+        acc.grant("alice", "alpha_tenant", "tile:alpha_tenant:secret_doc")
+
+        with SQLiteWaveStore(self.db_path) as store:
+            auth = WaveAccessController(store, time_provider=self.clock)
+            svc = WaveService(store, auth, engine_factory=_stub_factory)
+            compat_store = WaveRoomStore(store=store)
+
+            room = WaveletName("alpha_tenant", "tile:alpha_tenant:secret_doc", "steward", "main")
+            svc.grant_access("alice", room.tenant_id, room.uri, "contributor")
+
+            saved = compat_store.save_draft(
+                "alice",
+                "alpha_tenant",
+                "tile:alpha_tenant:secret_doc",
+                "stewards",
+                "Shared compatibility draft body",
+            )
+            self.assertTrue(saved["saved"])
+            self.assertFalse(saved["sent"])
+            self.assertEqual(saved["room"]["wavelet_uri"], room.uri)
+
+            # Readable through canonical WaveService on normalized "steward" audience
+            self.assertEqual(
+                svc.read_draft("alice", room, "root"),
+                "Shared compatibility draft body",
+            )
+            # Cross-tenant owner mismatch fails closed on WaveRoomStore.read_draft
+            denied_mismatch = compat_store.read_draft(
+                reg,
+                acc,
+                "alice",
+                "mall",
+                "tile:alpha_tenant:secret_doc",
+                "stewards",
+            )
+            self.assertFalse(denied_mismatch["authorized"])
+            self.assertEqual(denied_mismatch["draft"], "")
+
+            # Revoking through WaveService immediately wipes the draft saved via WaveRoomStore
+            svc.revoke_access("alice", tenant_id=room.tenant_id, wavelet_uri=room.uri)
+            with self.assertRaises(WaveRevokedError):
+                svc.read_draft("alice", room, "root")
+            self.assertEqual(
+                store.read_draft(principal_id="alice", wavelet_uri=room.uri, anchor_key="root"),
+                "",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

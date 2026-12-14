@@ -124,8 +124,8 @@ class EngineServerState:
     ) -> None:
         self.registry = registry or EngineRegistry()
         self.access_control = access_control or AccessControl()
-        self.wave_store = WaveRoomStore()
         self.wave_db = SQLiteWaveStore(wave_db_path, denied_prefixes=denied_storage_prefixes)
+        self.wave_store = WaveRoomStore(store=self.wave_db)
         self.wave_auth = WaveAccessController(self.wave_db)
         self.wave_service = WaveService(self.wave_db, self.wave_auth)
         self.kitchen_workflow = KitchenWaveWorkflow(wave_db_path)
@@ -464,10 +464,15 @@ def create_engine_server(
                 tenant_id = payload.get("tenant_id", "")
                 resource_id = payload.get("resource_id", "")
                 audience = payload.get("audience", "")
-                if not principal or not state.access_control.can_read_tile(state.registry, principal, resource_id):
+                lookup = state.access_control.get_tile(state.registry, principal, resource_id) if principal else {"authorized": False}
+                if not principal or not lookup["authorized"] or lookup["tile"].get("owner_namespace") != tenant_id:
                     self._send_json(403, {"authorized": False, "saved": False})
                     return
-                saved = state.wave_store.save_draft(principal, tenant_id, resource_id, audience, payload.get("body", ""))
+                try:
+                    saved = state.wave_store.save_draft(principal, tenant_id, resource_id, audience, payload.get("body", ""))
+                except (ValueError, WaveInvalidOperation) as exc:
+                    self._send_json(400, {"authorized": False, "saved": False, "error": str(exc)})
+                    return
                 self._send_json(200, saved)
                 return
 

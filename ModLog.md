@@ -1,5 +1,10 @@
 # Fractal Mall Engine ModLog
 
+## 2026-12-15 (Follow-up) — Main Convergence & Unified `WaveRoomStore` Compatibility
+
+- Reconciled `FOUNDUPS/fractal-mall` B0–B7 standalone engine PR #4 (`f1f706753b79`) into `main` (`e70b9ca4e8ba`) after independent exact-head audit `PASS` (`13/13` Python unittest, `4/4` `acceptance.mjs`, `8/8` `continuity.mjs`, `4/4` Playwright `B4-B7` Chromium/WebKit `0px` drift).
+- Unified `engine/context.py::WaveRoomStore` onto `SQLiteWaveStore` (removing the duplicate in-memory dict, normalizing `"stewards" -> "steward"` and `"private" -> "private_principal"`, enforcing tenant-resource ownership match on `read_draft`/`/api/wave-draft`, and sharing `EngineServerState.wave_db` cleanly). Preserved 100% backwards compatibility for `test_b0_b7_engine.py`.
+
 ## 2026-12-15 — Portable WAVE Module (`wave.v1`, `WAVE-MODULE-20261215`)
 
 - **Ticket / Scope:** `WAVE-MODULE-20261215` (`WSP_00`, `WSP_15`, `WSP_22`, `WSP_71`, `WSP_91`, `WSP_97`, `WSP_110`). Isolated worktree `feat/wave-module-v1` branched from `f1f706753b7965a28186855fc650b28a3115076d`.

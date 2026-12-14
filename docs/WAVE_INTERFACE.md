@@ -23,6 +23,10 @@ wave://<tenant_id>/<context_resource_id>/<audience_policy>/<thread_id>
 
 **Shared Resource Rule:** Viewing a cross-linked resource `R` (owned by `T_owner`) inside `T_caller` exposes `R` as a `reference_only` link gated by active grants on BOTH `T_caller` and `T_owner`. Opening `R`'s native conversation switches to `tenant_id = T_owner`; drafts and transcripts never merge.
 
+### Compatibility Seam (`engine/context.py::WaveRoomStore`)
+
+`engine.context.WaveRoomStore` delegates directly to `SQLiteWaveStore` (zero competing in-memory draft store). Legacy B6 audience aliases (`"stewards" -> "steward"`, `"private" -> "private_principal"`) normalize into `WaveletName(tenant_id, resource_id, audience_policy, thread_id="main").uri` with `anchor_key="root"`. Legacy `/api/wave-draft` and `wave.v1` `/api/wave/draft` share the same `EngineServerState.wave_db` instance.
+
 ---
 
 ## 2. Operational Transformation & Hash-Chained Deltas

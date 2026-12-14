@@ -1,5 +1,10 @@
 # Fractal Mall Engine TestModLog
 
+## 2026-12-15 (Follow-up) — Unified `WaveRoomStore` & Merged B0–B7 Main Verification
+
+- Added `test_unified_wave_room_store_shares_sqlite_backing_and_revocation` in `tests/test_wave_persistence_auth.py` proving `WaveRoomStore(store=store)` and `WaveService` share the exact same `SQLiteWaveStore` storage, enforce legacy alias normalization + cross-tenant denial, and wipe drafts on revocation.
+- Merged `feat/wave-module-v1` onto converged `origin/main` (`e70b9ca4e8ba`); preserved all B0–B7 unit, VM, and Playwright Chromium/WebKit checks.
+
 ## 2026-12-15 — WAVE Module Verification Matrix (`WAVE-MODULE-20261215`)
 
 - **Candidate Verified by `S1` & `S2` (`PASS`):** `O:/fractal-mall-wave-worktree` `3b3e0af29d8c54d4b63301e2d9618aa7e488dfc1`, `engine/wave/contracts.py` SHA-256 `47a4bd6ecb6c4c913193f453b8913e2868df81dd1ea9c6005bf20a7bd7fa034b`.
