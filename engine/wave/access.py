@@ -110,15 +110,33 @@ class WaveAccessController:
         self._grants: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
 
         if self._store is not None:
-            loaded_grants, max_rev = self._store.load_grants()
+            self._sync_from_store()
+
+    def _sync_from_store(self) -> None:
+        if self._store is None:
+            return
+        loaded_grants, max_rev = self._store.load_grants()
+        refreshed: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+        for g in loaded_grants:
+            key = (str(g["principal_id"]), str(g["tenant_id"]), str(g["wavelet_uri"]))
+            refreshed[key] = dict(g)
+        self._grants = refreshed
+        if max_rev > self._policy_revision:
             self._policy_revision = max_rev
-            for g in loaded_grants:
-                key = (str(g["principal_id"]), str(g["tenant_id"]), str(g["wavelet_uri"]))
-                self._grants[key] = dict(g)
+
+    def _next_revision(self) -> int:
+        if self._store is not None and hasattr(self._store, "next_policy_revision"):
+            rev = int(self._store.next_policy_revision())
+            if rev > self._policy_revision:
+                self._policy_revision = rev
+            return self._policy_revision
+        self._policy_revision += 1
+        return self._policy_revision
 
     @property
     def policy_revision(self) -> int:
         with self._lock:
+            self._sync_from_store()
             return self._policy_revision
 
     def grant(
@@ -153,9 +171,9 @@ class WaveAccessController:
             _validate_identifier(delegated_by, PARTICIPANT_ID_RE, "delegated_by")
 
         with self._lock:
+            self._sync_from_store()
             now = float(self._time_provider())
-            self._policy_revision += 1
-            revision = self._policy_revision
+            revision = self._next_revision()
             record: Dict[str, Any] = {
                 "grant_id": uuid.uuid4().hex,
                 "principal_id": principal_id,
@@ -204,9 +222,9 @@ class WaveAccessController:
             WaveletName.from_uri(wavelet_uri)
 
         with self._lock:
+            self._sync_from_store()
             now = float(self._time_provider())
-            self._policy_revision += 1
-            revision = self._policy_revision
+            revision = self._next_revision()
 
             revoked_uris: List[str] = []
             revoked_count = 0
@@ -332,6 +350,7 @@ class WaveAccessController:
             raise WaveAuthDenied(_OPAQUE_DENIED_MSG)
 
         with self._lock:
+            self._sync_from_store()
             now = float(self._time_provider())
             primary = self._grants.get((principal_id, name.tenant_id, name.uri))
             active, was_revoked = self._is_grant_active(primary, now)

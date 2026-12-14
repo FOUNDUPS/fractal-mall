@@ -85,3 +85,18 @@ wave://<tenant_id>/<context_resource_id>/<audience_policy>/<thread_id>
   - Only authenticated host calls carrying `(expected_revision, idempotency_key)` through `KitchenAuthorityPort` advance state.
   - Concurrent claims race atomically (`BEGIN IMMEDIATE` / SQLite CAS); strictly one succeeds, losers receive `WaveVersionConflict`.
   - `record_audit` enforces `auditor_agent_id != builder_agent_id`, `auditor_session_id != builder_session_id`, and `auditor_agent_id not in builders`.
+
+---
+
+## 6. Phase 4 Hosted Hardening Interfaces (`FME-WAVE-HOSTED-PILOT-20261215`)
+
+- **Hosted Identity & Delegated Agent Tokens (`engine/wave/auth_host.py`):**
+  - `DelegatedAgentTokenAuthority` issues and verifies HMAC-SHA256 `wdt1` tokens binding `agent_id`, `session_id`, `principal_id`, `delegated_by`, `tenant_id`, `allowed_wavelets`, `allowed_actions`, `policy_revision`, and TTL (`<= MAX_GRANT_SECONDS`), blocking `MANAGE_MEMBERSHIP` unless explicitly authorized.
+  - `reject_forged_identity_inputs(...)` rejects client-asserted headers (`X-Mall-Principal`, `X-Wave-Principal`, `X-Test-Principal`, etc.), query parameters, and body identity/role overrides on hosted endpoints. `engine/server.py` strictly refuses non-`127.0.0.1` binds.
+- **Edge, CORS/Origin, CSRF & Quotas (`engine/wave/edge_guard.py`):**
+  - `WaveEdgeGuard` enforces TLS, strict allowlisted HTTPS `Origin` (`Vary: Origin`, zero `*`), cookie-mutation CSRF (`Sec-Fetch-Site` or constant-time header/cookie match), bounded payload/JSON depth/OT catch-up, `SlidingWindowQuota` keyed strictly on server-verified `(principal_id, tenant_id)`, `StreamConnectionTracker`, and `redact_audit_event`.
+- **Quarantined Attachments (`engine/wave/attachments.py`):**
+  - `AttachmentQuarantinePipeline` inspects magic-bytes and header-only image dimensions without decoding, enforces `AttachmentScannerPort` fail-closed quarantine, enforces distinct non-app-origin asset URLs with `<= 60s` signed downloads and immediate proxy grant/revocation rechecks (`nosniff`, `sandbox` CSP, `attachment` disposition, SHA-256 `Digest`), and zeros stored bytes on purge/delete.
+- **PostgreSQL Persistence & Encrypted Recovery (`engine/wave/postgres_store.py`):**
+  - `PostgresWaveStore` implements `WavePersistencePort` + multi-worker authoritative grants (`next_policy_revision()`, immediate revocation sync via `WaveAccessController`) + atomic Kitchen CAS tables (`V001`–`V003` reversible migrations via `WaveMigrationRunner`), preserving `SQLiteWaveStore` (`engine/wave/store.py`) intact for local/offline execution.
+  - `WaveBackupManager` provides AES-256-GCM encrypted backup/restore bound to `(backup_id, schema_version, content_sha256, created_at_iso)` with full `HashedVersion` verification.
