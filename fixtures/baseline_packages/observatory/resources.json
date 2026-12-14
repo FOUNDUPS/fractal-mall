@@ -1,0 +1,34 @@
+{
+  "schema_version": "fractal_tile_graph.v1",
+  "resources": [
+    {
+      "tile_id": "tile:observatory:root",
+      "display_name": "Observatory",
+      "parent_tile_id": null,
+      "tile_kind": "system_cube",
+      "text": "Synthetic calibration fixture"
+    },
+    {
+      "tile_id": "tile:observatory:block",
+      "display_name": "Measurement block",
+      "parent_tile_id": "tile:observatory:root",
+      "tile_kind": "system_cube",
+      "text": "Synthetic measurement block"
+    },
+    {
+      "tile_id": "tile:observatory:module",
+      "display_name": "Calibration module",
+      "parent_tile_id": "tile:observatory:block",
+      "tile_kind": "system_cube",
+      "text": "Synthetic calibration module"
+    },
+    {
+      "tile_id": "tile:observatory:source",
+      "display_name": "calibration.py",
+      "parent_tile_id": "tile:observatory:module",
+      "tile_kind": "module",
+      "text": "def calibrate(sample):\n    return round(sample, 2)",
+      "surfaces": ["code", "canvas", "document"]
+    }
+  ]
+}
