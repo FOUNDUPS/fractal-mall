@@ -15,7 +15,87 @@
     searchResults: null,
     history: [],
     activeMediaTime: 0,
+    waveOpen: false,
+    waveThreadId: 'main',
+    waveLastRoom: null,
   };
+
+  let wavePanel = null;
+
+  function resolveWaveContext(overrides = {}) {
+    const tile = currentTile();
+    const tid = overrides.context_resource_id || state.currentTileId || ROOT_ID;
+    const tenantId = overrides.tenant_id || (tid === ROOT_ID ? 'mall' : (tile?.owner_namespace || 'mall'));
+    let audience = overrides.audience_policy || tile?.visibility_scope || 'public';
+    if (audience === 'private') audience = 'private_principal';
+    const threadId = overrides.thread_id || state.waveThreadId || 'main';
+    let anchorRef = state.surface || 'document';
+    if (tid === ROOT_ID) {
+      anchorRef = 'mall_root';
+    } else if (tile?.chapters?.length && (state.surface === 'document' || state.surface === 'chapters')) {
+      anchorRef = 'ch:' + String(state.chapterIndex + 1);
+    } else if (state.surface === 'media') {
+      const media = el('engineStageBody')?.querySelector('video, audio');
+      const sec = media ? Math.floor(Number(media.currentTime || 0)) : Math.floor(state.activeMediaTime || 0);
+      anchorRef = 'media:' + String(sec) + 's';
+    }
+    return {
+      tenant_id: tenantId,
+      context_resource_id: tid,
+      audience_policy: audience,
+      thread_id: threadId,
+      resource_owner_tenant: overrides.resource_owner_tenant || undefined,
+      sourceAnchor: {
+        foundup_id: tenantId,
+        tile_id: tid,
+        level: tid === ROOT_ID ? 0 : (tile?.parent_tile_id === ROOT_ID ? 1 : 2),
+        source_revision: tile?.source_pin?.commit || undefined,
+        anchor_ref: anchorRef,
+      },
+    };
+  }
+
+  async function openWaveContext(overrides = {}) {
+    if (!wavePanel) return null;
+    const ctx = resolveWaveContext(overrides);
+    const resp = await fetch('/api/wave/room' + apiParams({
+      tenant_id: ctx.tenant_id,
+      context_resource_id: ctx.context_resource_id,
+      audience_policy: ctx.audience_policy,
+      thread_id: ctx.thread_id,
+      resource_owner_tenant: ctx.resource_owner_tenant,
+    }), { cache: 'no-store' });
+    const data = await resp.json().catch(() => ({ authorized: false }));
+    if (!resp.ok || data.authorized !== true) {
+      wavePanel.setRoom({
+        authorized: false,
+        wavelet: {
+          tenant_id: ctx.tenant_id,
+          context_resource_id: ctx.context_resource_id,
+          audience_policy: ctx.audience_policy,
+          thread_id: ctx.thread_id,
+        },
+        sourceAnchor: ctx.sourceAnchor,
+      });
+      state.waveOpen = true;
+      return data;
+    }
+    data.sourceAnchor = ctx.sourceAnchor;
+    state.waveLastRoom = data;
+    wavePanel.setRoom(data);
+    state.waveOpen = true;
+    return data;
+  }
+
+  function toggleWave() {
+    if (!wavePanel) return Promise.resolve(null);
+    if (wavePanel.isOpen()) {
+      wavePanel.close();
+      state.waveOpen = false;
+      return Promise.resolve(null);
+    }
+    return openWaveContext();
+  }
 
   function apiParams(extra = {}) {
     const p = new URLSearchParams();
@@ -177,7 +257,7 @@
     body.append(box);
   }
 
-  function goBack() {
+  async function goBack() {
     if (!state.history.length) {
       openTile(ROOT_ID, { pushHistory: false });
       return;
@@ -187,7 +267,14 @@
       teardownStageMedia();
       state.currentTileId = prev.tileId || ROOT_ID;
       state.searchQuery = prev.searchQuery || '';
-      state.searchResults = prev.searchResults;
+      const scope = state.currentTileId !== ROOT_ID ? state.currentTileId : '';
+      try {
+        const resp = await fetch('/api/search' + apiParams({ q: state.searchQuery, scope }), { cache: 'no-store' });
+        const fresh = resp.ok ? await resp.json() : { authorized: false, results: [] };
+        state.searchResults = fresh.authorized ? (fresh.results || []) : [];
+      } catch {
+        state.searchResults = [];
+      }
       el('engineSearchInput').value = state.searchQuery;
       el('engineBtnClear').hidden = !state.searchQuery;
       render();
@@ -467,13 +554,147 @@
     renderGrid(childTiles);
   }
 
+  function initWavePanel() {
+    const host = el('wavePanelHost');
+    if (!host || !window.FractalWavePanel) return;
+    wavePanel = window.FractalWavePanel.createWavePanel({
+      container: host,
+      onClose: () => {
+        state.waveOpen = false;
+      },
+      onReadDraft: async ({ wavelet, anchorKey }) => {
+        const resp = await fetch('/api/wave/draft' + apiParams({
+          tenant_id: wavelet.tenant_id,
+          context_resource_id: wavelet.context_resource_id,
+          audience_policy: wavelet.audience_policy,
+          thread_id: wavelet.thread_id,
+          anchor_key: anchorKey,
+        }), { cache: 'no-store' });
+        if (!resp.ok) return { authorized: false, draft: '' };
+        return await resp.json();
+      },
+      onSaveDraft: async ({ wavelet, anchorKey, body }) => {
+        const resp = await fetch('/api/wave/draft', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(state.principal ? { 'X-Mall-Principal': state.principal } : {}),
+          },
+          body: JSON.stringify({
+            principal: state.principal,
+            tenant_id: wavelet.tenant_id,
+            context_resource_id: wavelet.context_resource_id,
+            audience_policy: wavelet.audience_policy,
+            thread_id: wavelet.thread_id,
+            anchor_key: anchorKey,
+            body,
+          }),
+        });
+        return resp.ok;
+      },
+      onSubmitDelta: async delta => {
+        const w = delta.wavelet;
+        const mappedOps = [];
+        for (const raw of (delta.ops || [])) {
+          if (raw.op === 'create_blip') {
+            mappedOps.push({
+              kind: 'create_blip',
+              blip_id: 'b_' + String(delta.client_op_id || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 32),
+              thread_id: raw.thread_id || w.thread_id,
+              body: raw.body,
+            });
+          } else if (raw.op === 'reply_inline') {
+            mappedOps.push({
+              kind: 'reply_inline',
+              blip_id: raw.blip_id,
+              thread_id: ('th_' + String(delta.client_op_id || '').replace(/[^A-Za-z0-9_-]/g, '_')).slice(0, 36),
+              start_offset: 0,
+              end_offset: 0,
+              reply_blip_id: 'r_' + String(delta.client_op_id || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 32),
+              body: raw.body,
+            });
+          } else if (raw.op === 'edit_blip') {
+            const oldBody = String(state.waveLastRoom?.blips?.[raw.blip_id]?.body || '');
+            const oldLen = Array.from(oldBody).length;
+            const textOp = oldLen > 0 ? [['delete', oldLen], ['insert', raw.body]] : [['insert', raw.body]];
+            mappedOps.push({
+              kind: 'edit_blip',
+              blip_id: raw.blip_id,
+              text_op: textOp,
+            });
+          }
+        }
+        const resp = await fetch('/api/wave/delta', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(state.principal ? { 'X-Mall-Principal': state.principal } : {}),
+          },
+          body: JSON.stringify({
+            principal: state.principal,
+            tenant_id: w.tenant_id,
+            context_resource_id: w.context_resource_id,
+            audience_policy: w.audience_policy,
+            thread_id: w.thread_id,
+            base_version: delta.base_version,
+            actor_kind: 'human',
+            client_op_id: delta.client_op_id,
+            ops: mappedOps,
+            source_anchor: delta.source_anchor || null,
+          }),
+        });
+        const data = await resp.json().catch(() => ({ ok: false }));
+        if (!resp.ok || !data.ok) {
+          if (resp.status === 403) wavePanel.revokeRoom(w.uri);
+          return { ok: false };
+        }
+        if (data.room) {
+          data.room.sourceAnchor = delta.source_anchor || null;
+          state.waveLastRoom = data.room;
+          wavePanel.setRoom(data.room);
+        }
+        return { ok: true };
+      },
+      onPlayback: async (wavelet, targetVersion) => {
+        const resp = await fetch('/api/wave/playback' + apiParams({
+          tenant_id: wavelet.tenant_id,
+          context_resource_id: wavelet.context_resource_id,
+          audience_policy: wavelet.audience_policy,
+          thread_id: wavelet.thread_id,
+          version: String(targetVersion),
+        }), { cache: 'no-store' });
+        const data = await resp.json().catch(() => ({ authorized: false }));
+        if (!resp.ok || data.authorized !== true) {
+          wavePanel.revokeRoom(wavelet.uri);
+          return;
+        }
+        data.sourceAnchor = resolveWaveContext().sourceAnchor;
+        state.waveLastRoom = data;
+        wavePanel.setRoom(data);
+      },
+      onSearch: async (query, wavelet) => {
+        const resp = await fetch('/api/wave/search' + apiParams({
+          q: query,
+          candidates: wavelet?.uri || '',
+        }), { cache: 'no-store' });
+        if (!resp.ok) return [];
+        const data = await resp.json().catch(() => ({ hits: [] }));
+        return data.hits || [];
+      },
+    });
+  }
+
   async function init() {
     el('engineBtnHome').onclick = () => openTile(ROOT_ID);
     el('engineBtnBack').onclick = goBack;
+    if (el('engineBtnWave')) {
+      el('engineBtnWave').onclick = () => toggleWave();
+    }
     el('engineDock').onsubmit = event => {
       event.preventDefault();
       runSearch(el('engineSearchInput').value);
     };
+    initWavePanel();
     await loadGraph();
     const initialTile = new URLSearchParams(window.location.search).get('tile');
     if (initialTile) {
@@ -490,11 +711,16 @@
         revision: state.graph?.revision ?? 0,
         historyDepth: state.history.length,
         activeMediaElements: document.querySelectorAll('video, audio').length,
+        waveOpen: Boolean(wavePanel?.isOpen()),
       }),
       openTile,
       goBack,
       runSearch,
       clearSearch,
+      toggleWave,
+      openWaveContext,
+      getWaveState: () => (wavePanel ? wavePanel.getState() : null),
+      getWavePanel: () => wavePanel,
     };
   }
 

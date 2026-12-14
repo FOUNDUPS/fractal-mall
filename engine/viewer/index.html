@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Fractal Mall Standalone Engine</title>
   <link rel="stylesheet" href="/engine.css">
+  <link rel="stylesheet" href="/wave_panel.css">
 </head>
 <body>
   <div id="engineApp" class="engine-app">
@@ -45,10 +46,13 @@
         <button id="engineBtnBack" type="button" class="engine-dock-btn" aria-label="Back">Back</button>
         <input id="engineSearchInput" type="search" class="engine-search-input" aria-label="Search tiles" placeholder="Search current scope or Mall" autocomplete="off">
         <button id="engineBtnSearch" type="submit" class="engine-dock-btn" aria-label="Run search">Go</button>
+        <button id="engineBtnWave" type="button" class="engine-dock-btn" aria-label="Toggle WAVE">WAVE</button>
         <button id="engineBtnClear" type="button" class="engine-dock-btn" aria-label="Clear search" hidden>Clear</button>
       </form>
     </footer>
+    <aside id="wavePanelHost" class="wave-panel-host"></aside>
   </div>
+  <script src="/wave_panel.js"></script>
   <script src="/engine.js"></script>
 </body>
 </html>
