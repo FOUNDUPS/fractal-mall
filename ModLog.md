@@ -1,5 +1,12 @@
 # Fractal Mall Engine ModLog
 
+## 2026-12-15 — Phase 4 Hosted Hardening Capabilities (`FME-WAVE-HOSTED-PILOT-20261215`)
+
+- **Hosted Identity & Delegated `0102` Tokens (`engine/wave/auth_host.py`, `tests/test_wave_phase4_auth.py`):** Added `HostedIdentityContext`, `DelegatedAgentTokenAuthority` (HMAC-SHA256 `wdt1` tokens with `jti`/session/policy_revision revocation and `MANAGE_MEMBERSHIP` escalation guard), `reject_forged_identity_inputs`, `bind_hosted_identity`, and explicit tests verifying `engine/server.py` refuses non-`127.0.0.1` binds.
+- **Edge Protection & Quotas (`engine/wave/edge_guard.py`, `tests/test_wave_phase4_edge.py`):** Added `WaveEdgePolicy`, `WaveEdgeGuard`, `SlidingWindowQuota` (server-verified `(principal_id, tenant_id)` keying), `StreamConnectionTracker`, and `redact_audit_event`.
+- **Quarantined Attachments (`engine/wave/attachments.py`, `tests/test_wave_phase4_attachments.py`):** Added magic-byte + header-only dimension validation (`inspect_attachment_payload`), fail-closed `AttachmentScannerPort` quarantine, non-app-origin short-TTL (`<= 60s`) signed downloads, immediate proxy grant/revocation rechecks, `sandbox` + `nosniff` headers, and zeroing purge.
+- **PostgreSQL Persistence, Migrations & Encrypted Recovery (`engine/wave/postgres_store.py`, `tests/test_wave_phase4_postgres_recovery.py`, `engine/wave/access.py`, `engine/wave/__init__.py`):** Added `validate_postgres_dsn`, reversible `WaveMigrationRunner` (`V001`–`V003`), transactional `PostgresWaveStore`, DB-authoritative `WaveAccessController` refresh + `next_policy_revision()`, and AES-256-GCM `WaveBackupManager` while preserving `SQLiteWaveStore` for local/offline execution.
+
 ## 2026-12-15 (Follow-up) — Main Convergence & Unified `WaveRoomStore` Compatibility
 
 - Reconciled `FOUNDUPS/fractal-mall` B0–B7 standalone engine PR #4 (`f1f706753b79`) into `main` (`e70b9ca4e8ba`) after independent exact-head audit `PASS` (`13/13` Python unittest, `4/4` `acceptance.mjs`, `8/8` `continuity.mjs`, `4/4` Playwright `B4-B7` Chromium/WebKit `0px` drift).
