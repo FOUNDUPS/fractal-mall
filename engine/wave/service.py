@@ -83,6 +83,18 @@ class WaveService:
         deltas = self._store.load_deltas(name.uri, since_version=0)
         return self._engine_factory(name, deltas)
 
+    def _preliminary_op_action(self, op: Mapping[str, Any]) -> WaveAction:
+        raw_kind = str(
+            op.get("kind") or op.get("type") or op.get("op") or "post_blip"
+        ).strip().lower()
+        if raw_kind in ("add_participant", "remove_participant", "manage_membership"):
+            return WaveAction.MANAGE_MEMBERSHIP
+        if raw_kind in ("set_gadget_state", "set_gadget", "gadget", "update_gadget"):
+            return WaveAction.SET_GADGET
+        if raw_kind in ("add_attachment_ref", "add_attachment", "attachment"):
+            return WaveAction.ADD_ATTACHMENT
+        return WaveAction.POST_BLIP
+
     def _classify_op_action(
         self,
         op: Mapping[str, Any],
@@ -143,6 +155,20 @@ class WaveService:
     ) -> Dict[str, Any]:
         if not principal_id or delta.actor_id != principal_id:
             raise WaveAuthDenied("Access denied or resource unavailable.")
+
+        self._auth.authorize_wave_action(
+            principal_id=principal_id,
+            name=delta.wavelet_name,
+            action=WaveAction.READ_ROOM,
+            resource_owner_tenant=resource_owner_tenant,
+        )
+        for op in delta.ops:
+            self._auth.authorize_wave_action(
+                principal_id=principal_id,
+                name=delta.wavelet_name,
+                action=self._preliminary_op_action(op),
+                resource_owner_tenant=resource_owner_tenant,
+            )
 
         engine = self._load_engine(delta.wavelet_name)
         current_snap = engine.snapshot()

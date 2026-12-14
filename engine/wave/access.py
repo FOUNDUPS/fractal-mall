@@ -341,17 +341,30 @@ class WaveAccessController:
                 raise WaveAuthDenied(_OPAQUE_DENIED_MSG)
 
             assert primary is not None
+            granted_owner_tenant = primary.get("resource_owner_tenant")
+            if (
+                granted_owner_tenant is not None
+                and resource_owner_tenant is not None
+                and resource_owner_tenant != granted_owner_tenant
+            ):
+                raise WaveAuthDenied(_OPAQUE_DENIED_MSG)
+
+            effective_owner_tenant = (
+                resource_owner_tenant
+                if resource_owner_tenant is not None
+                else granted_owner_tenant
+            )
             reference_only = False
-            if resource_owner_tenant is not None and resource_owner_tenant != name.tenant_id:
-                explicit_xref = primary.get("resource_owner_tenant") == resource_owner_tenant
+            if effective_owner_tenant is not None and effective_owner_tenant != name.tenant_id:
+                explicit_xref = granted_owner_tenant == effective_owner_tenant
                 has_owner_grant, owner_revoked = self._has_active_tenant_grant(
                     principal_id,
-                    resource_owner_tenant,
+                    effective_owner_tenant,
                     now,
                 )
+                if owner_revoked:
+                    raise WaveRevokedError(_OPAQUE_DENIED_MSG)
                 if not explicit_xref and not has_owner_grant:
-                    if owner_revoked:
-                        raise WaveRevokedError(_OPAQUE_DENIED_MSG)
                     raise WaveAuthDenied(_OPAQUE_DENIED_MSG)
                 reference_only = True
                 if wave_action not in REFERENCE_ONLY_ACTIONS:

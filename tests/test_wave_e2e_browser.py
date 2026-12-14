@@ -491,6 +491,58 @@ def run_wave_e2e_checks(screenshot_dir: Path, out_json: Path) -> dict:
                                 ctx.close()
                     finally:
                         browser.close()
+
+            # HTTP Sentinel Blockers verification:
+            # 1) GET /api/wave/search without candidates parameter must use list_active_grants_for_principal cleanly
+            st_srch, res_srch = _http_json(
+                f"{base_url}/api/wave/search?q=botanical&principal={principal_member}"
+            )
+            assert st_srch == 200 and res_srch["total"] >= 1, (st_srch, res_srch)
+            # 2) Cross-tenant reference_only grant cannot be bypassed by omitting resource_owner_tenant in HTTP POST
+            xref_room = WaveletName("observatory", "tile:observatory:xref", "member", "main")
+            state.wave_service.grant_access(
+                "xref_visitor",
+                name=xref_room,
+                role="contributor",
+                resource_owner_tenant="workshop",
+            )
+            st_xref_read, res_xref_read = _http_json(
+                f"{base_url}/api/wave/room?tenant_id=observatory&context_resource_id=tile:observatory:xref&audience_policy=member&thread_id=main&principal=xref_visitor"
+            )
+            assert st_xref_read == 200 and res_xref_read["reference_only"] is True and res_xref_read["canWrite"] is False, (st_xref_read, res_xref_read)
+            st_xref_write, _ = _http_json(
+                f"{base_url}/api/wave/delta",
+                method="POST",
+                principal="xref_visitor",
+                body={
+                    "tenant_id": "observatory",
+                    "context_resource_id": "tile:observatory:xref",
+                    "audience_policy": "member",
+                    "thread_id": "main",
+                    "base_version": 0,
+                    "actor_kind": "human",
+                    "client_op_id": "op_xref_bypass",
+                    "ops": [{"kind": "create_blip", "blip_id": "b_x", "body": "bypass attempt"}],
+                },
+            )
+            assert st_xref_write == 403, st_xref_write
+            # 3) Malformed integer parameter on HTTP delta returns 400 (never 500)
+            st_bad_int, _ = _http_json(
+                f"{base_url}/api/wave/delta",
+                method="POST",
+                principal="xref_visitor",
+                body={
+                    "tenant_id": "observatory",
+                    "context_resource_id": "tile:observatory:xref",
+                    "audience_policy": "member",
+                    "thread_id": "main",
+                    "base_version": "not_an_int",
+                    "actor_kind": "human",
+                    "client_op_id": "op_bad_int",
+                    "ops": [{"kind": "create_blip", "blip_id": "b_x", "body": "x"}],
+                },
+            )
+            assert st_bad_int == 400, st_bad_int
         finally:
             server.shutdown()
             server.server_close()

@@ -58,6 +58,19 @@ def _norm_audience(raw: str) -> str:
     return val
 
 
+def _parse_int(raw: Any, label: str, *, default: Optional[int] = None) -> int:
+    if raw is None or raw == "":
+        if default is not None:
+            return default
+        raise WaveInvalidOperation(f"Missing {label}.")
+    if isinstance(raw, bool):
+        raise WaveInvalidOperation(f"Invalid {label}.")
+    try:
+        return int(raw)
+    except (TypeError, ValueError) as exc:
+        raise WaveInvalidOperation(f"Invalid {label}.") from exc
+
+
 def _build_room_view_payload(
     *,
     service: WaveService,
@@ -242,8 +255,12 @@ def create_engine_server(
             if range_hdr and range_hdr.startswith("bytes="):
                 spec = range_hdr[6:].split(",", 1)[0].strip()
                 start_s, _, end_s = spec.partition("-")
-                start = int(start_s) if start_s else 0
-                end = int(end_s) if end_s else total - 1
+                try:
+                    start = int(start_s) if start_s else 0
+                    end = int(end_s) if end_s else total - 1
+                except ValueError:
+                    self._send_json(400, {"error": "invalid_range_header"})
+                    return
                 if start < 0 or end >= total or start > end:
                     self.send_response(416)
                     self.send_header("Content-Range", f"bytes */{total}")
@@ -389,6 +406,7 @@ def create_engine_server(
                 if path == "/api/wave/search":
                     q = (qs.get("q") or [""])[0]
                     raw_cands = (qs.get("candidates") or [""])[0]
+                    owner_tenant = (qs.get("resource_owner_tenant") or [""])[0] or None
                     candidates = []
                     if raw_cands:
                         for uri in raw_cands.split(","):
@@ -396,9 +414,14 @@ def create_engine_server(
                             if u:
                                 candidates.append(WaveletName.from_uri(u))
                     elif principal:
-                        for grant in state.wave_auth.list_grants(principal):
+                        for grant in state.wave_auth.list_active_grants_for_principal(principal):
                             candidates.append(WaveletName.from_uri(grant["wavelet_uri"]))
-                    self._send_json(200, state.wave_service.scoped_search(principal, q, candidates))
+                    self._send_json(
+                        200,
+                        state.wave_service.scoped_search(
+                            principal, q, candidates, resource_owner_tenant=owner_tenant
+                        ),
+                    )
                     return
 
                 if path == "/api/wave/draft":
@@ -474,13 +497,13 @@ def create_engine_server(
                         anchor = SourceAnchor(
                             foundup_id=str(raw_anchor.get("foundup_id") or name.tenant_id),
                             tile_id=str(raw_anchor.get("tile_id") or name.context_resource_id),
-                            level=int(raw_anchor.get("level") or 0),
+                            level=_parse_int(raw_anchor.get("level"), "source_anchor.level", default=0),
                             source_revision=raw_anchor.get("source_revision"),
                             anchor_ref=raw_anchor.get("anchor_ref"),
                         )
                     delta = WaveletDelta(
                         wavelet_name=name,
-                        base_version=int(payload.get("base_version", 0)),
+                        base_version=_parse_int(payload.get("base_version"), "base_version", default=0),
                         actor_id=str(principal or ""),
                         actor_kind=str(payload.get("actor_kind") or "human"),
                         client_op_id=str(payload.get("client_op_id") or ""),
@@ -512,7 +535,7 @@ def create_engine_server(
                         actor_principal_id=str(principal),
                         actor_agent_id=str(payload.get("actor_agent_id") or principal),
                         actor_session_id=str(payload.get("actor_session_id") or "http_session"),
-                        expected_revision=int(payload.get("expected_revision", 0)),
+                        expected_revision=_parse_int(payload.get("expected_revision"), "expected_revision", default=0),
                         idempotency_key=str(payload.get("idempotency_key") or ""),
                         payload=payload.get("payload") or {},
                     )

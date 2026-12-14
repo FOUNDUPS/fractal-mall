@@ -536,6 +536,81 @@ class WavePersistenceAndAuthTests(unittest.TestCase):
             with self.assertRaises(WaveInvalidOperation):
                 svc.save_draft("alice", room, "reply:root", "x" * (MAX_DRAFT_CHARS + 1))
 
+    def test_cross_tenant_grant_remains_reference_only_when_owner_omitted(self) -> None:
+        alpha_room = WaveletName("alpha_tenant", "tile:alpha_tenant:xref_tile", "member", "main")
+        with SQLiteWaveStore(self.db_path) as store:
+            auth = WaveAccessController(store, time_provider=self.clock)
+            svc = WaveService(store, auth, engine_factory=_stub_factory)
+
+            svc.grant_access(
+                "xref_actor",
+                alpha_room.tenant_id,
+                alpha_room.uri,
+                "contributor",
+                resource_owner_tenant="beta_tenant",
+            )
+
+            opened = svc.open_room("xref_actor", alpha_room)
+            self.assertTrue(opened["authorized"])
+            self.assertTrue(opened["reference_only"])
+
+            with self.assertRaises(WaveAuthDenied):
+                svc.submit_delta(
+                    "xref_actor",
+                    WaveletDelta(
+                        alpha_room,
+                        0,
+                        "xref_actor",
+                        "human",
+                        "xref-write-1",
+                        ({"type": "post_blip", "blip_id": "b1", "body": "bypass attempt"},),
+                    ),
+                )
+            with self.assertRaises(WaveAuthDenied):
+                svc.save_draft("xref_actor", alpha_room, "reply:root", "cross-tenant draft blocked")
+            with self.assertRaises(WaveAuthDenied):
+                svc.export_room("xref_actor", alpha_room)
+            with self.assertRaises(WaveAuthDenied):
+                svc.open_room("xref_actor", alpha_room, resource_owner_tenant="gamma_tenant")
+
+    def test_unauthorized_submit_delta_does_not_create_wavelet_row(self) -> None:
+        ghost_room = WaveletName("ghost_tenant", "tile:ghost_tenant:uncreated", "member", "main")
+        pub_ghost = WaveletName("ghost_tenant", "tile:ghost_tenant:pub_uncreated", "public", "main")
+        with SQLiteWaveStore(self.db_path) as store:
+            auth = WaveAccessController(store, time_provider=self.clock)
+            svc = WaveService(store, auth, engine_factory=_stub_factory)
+
+            with self.assertRaises(WaveAuthDenied):
+                svc.submit_delta(
+                    "intruder",
+                    WaveletDelta(
+                        ghost_room,
+                        0,
+                        "intruder",
+                        "human",
+                        "ghost-op-1",
+                        ({"type": "post_blip", "blip_id": "b1", "body": "should not materialize"},),
+                    ),
+                )
+
+            svc.grant_access("pub_reader", pub_ghost.tenant_id, pub_ghost.uri, "public_visitor")
+            with self.assertRaises(WaveAuthDenied):
+                svc.submit_delta(
+                    "pub_reader",
+                    WaveletDelta(
+                        pub_ghost,
+                        0,
+                        "pub_reader",
+                        "human",
+                        "ghost-op-2",
+                        ({"type": "edit_blip", "blip_id": "b1", "body": "edit should not materialize"},),
+                    ),
+                )
+
+            self.assertIsNone(store.get_head_version(ghost_room.uri))
+            self.assertIsNone(store.get_head_version(pub_ghost.uri))
+            self.assertEqual(store.list_wavelets_for_tenant("ghost_tenant"), [])
+
 
 if __name__ == "__main__":
     unittest.main()
