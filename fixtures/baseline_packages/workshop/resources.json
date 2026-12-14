@@ -1,0 +1,39 @@
+{
+  "schema_version": "fractal_tile_graph.v1",
+  "resources": [
+    {
+      "tile_id": "tile:workshop:root",
+      "display_name": "Workshop",
+      "parent_tile_id": null,
+      "tile_kind": "system_cube",
+      "text": "Synthetic workshop fixture"
+    },
+    {
+      "tile_id": "tile:workshop:block",
+      "display_name": "Bench block",
+      "parent_tile_id": "tile:workshop:root",
+      "tile_kind": "system_cube",
+      "text": "Synthetic bench container linking Observatory",
+      "cross_links": ["tile:observatory:module"]
+    },
+    {
+      "tile_id": "tile:workshop:notes",
+      "display_name": "bench_notes.md",
+      "parent_tile_id": "tile:workshop:block",
+      "tile_kind": "module",
+      "visibility_scope": "public",
+      "text": "Workshop bench procedures and caller links.",
+      "cross_links": ["tile:observatory:module"],
+      "surfaces": ["document", "canvas"]
+    },
+    {
+      "tile_id": "tile:workshop:private_key_note",
+      "display_name": "private_audit_log.md",
+      "parent_tile_id": "tile:workshop:block",
+      "tile_kind": "module",
+      "visibility_scope": "private",
+      "text": "WORKSHOP_INTERNAL_ONLY_TOKEN_7712",
+      "surfaces": ["document"]
+    }
+  ]
+}

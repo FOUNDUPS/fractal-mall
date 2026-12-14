@@ -1,0 +1,11 @@
+{
+  "foundup_id": "workshop",
+  "name": "Workshop",
+  "version": "0.1.0",
+  "tier": "F0_DAE",
+  "lifecycle_stage": "poc",
+  "category": "science",
+  "allowed_hosts": ["workshop.example.invalid"],
+  "capabilities": ["document", "code"],
+  "is_invite_only": false
+}

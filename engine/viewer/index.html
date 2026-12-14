@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" data-engine-state="booting">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fractal Mall Standalone Engine</title>
+  <link rel="stylesheet" href="/engine.css">
+</head>
+<body>
+  <div id="engineApp" class="engine-app">
+    <header id="engineHeader" class="engine-header">
+      <div class="engine-brand">
+        <span class="engine-badge">FRACTAL ENGINE</span>
+        <span id="engineBreadcrumb" class="engine-breadcrumb">Mall Root</span>
+      </div>
+      <div class="engine-meta">
+        <span id="engineRevision" class="engine-rev">rev 0</span>
+        <span id="engineScopeTag" class="engine-scope">public</span>
+      </div>
+    </header>
+
+    <main id="engineMain" class="engine-main">
+      <section id="engineGridWrap" class="engine-grid-wrap" aria-label="Tile field">
+        <div id="engineSearchStatus" class="engine-search-status" hidden></div>
+        <div id="engineGrid" class="engine-grid"></div>
+      </section>
+
+      <section id="engineStage" class="engine-stage" aria-label="Content stage" hidden>
+        <div class="engine-stage-top">
+          <div class="engine-stage-titles">
+            <h1 id="engineStageTitle" class="engine-stage-title"></h1>
+            <div id="engineStagePin" class="engine-stage-pin"></div>
+          </div>
+          <div id="engineSurfaceTabs" class="engine-surface-tabs" role="tablist"></div>
+        </div>
+        <div id="engineStageBody" class="engine-stage-body"></div>
+      </section>
+
+      <nav id="engineRail" class="engine-rail" aria-label="Context rail" data-rail-mode="siblings" hidden></nav>
+    </main>
+
+    <footer id="engineDockZone" class="engine-dock-zone">
+      <form id="engineDock" class="engine-dock" role="search">
+        <button id="engineBtnHome" type="button" class="engine-dock-btn" aria-label="Mall Home">Home</button>
+        <button id="engineBtnBack" type="button" class="engine-dock-btn" aria-label="Back">Back</button>
+        <input id="engineSearchInput" type="search" class="engine-search-input" aria-label="Search tiles" placeholder="Search current scope or Mall" autocomplete="off">
+        <button id="engineBtnSearch" type="submit" class="engine-dock-btn" aria-label="Run search">Go</button>
+        <button id="engineBtnClear" type="button" class="engine-dock-btn" aria-label="Clear search" hidden>Clear</button>
+      </form>
+    </footer>
+  </div>
+  <script src="/engine.js"></script>
+</body>
+</html>
