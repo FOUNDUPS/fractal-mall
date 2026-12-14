@@ -102,6 +102,65 @@ def _validate_idempotency_key(key: Any, label: str = "idempotency_key") -> str:
     return key
 
 
+def _validate_owned_files(raw: Any) -> Tuple[str, ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, (list, tuple)):
+        raise WaveInvalidOperation("owned_files must be a sequence.")
+    if len(raw) > MAX_JSON_ITEMS:
+        raise WaveInvalidOperation("owned_files exceeds maximum item bound.")
+    cleaned: List[str] = []
+    for item in raw:
+        path_text = normalize_nfc_text(item, max_len=260, allow_newlines=False)
+        if path_text.startswith(("/", "\\")) or "\x00" in path_text:
+            raise WaveInvalidOperation("Invalid path in owned_files.")
+        norm_segments = path_text.replace("\\", "/").split("/")
+        if any(seg in ("", ".", "..") for seg in norm_segments):
+            raise WaveInvalidOperation("Traversal or empty segment in owned_files.")
+        cleaned.append("/".join(norm_segments))
+    return tuple(cleaned)
+
+
+def _validate_wsp15_score(raw: Any) -> Dict[str, int]:
+    if raw is None:
+        return {"total": 4}
+    if type(raw) is int:
+        if not 4 <= raw <= 20:
+            raise WaveInvalidOperation("wsp15_score total must be in 4..20.")
+        return {"total": raw}
+    if isinstance(raw, Mapping):
+        assert_no_prototype_keys(raw)
+        out: Dict[str, int] = {}
+        dims = ("complexity", "importance", "deferability", "impact")
+        for dim in dims:
+            if dim in raw:
+                val = raw[dim]
+                if type(val) is not int or not 1 <= val <= 5:
+                    raise WaveInvalidOperation(
+                        f"wsp15_score.{dim} must be an integer in 1..5."
+                    )
+                out[dim] = val
+        if "total" in raw:
+            total = raw["total"]
+            if type(total) is not int or not 4 <= total <= 20:
+                raise WaveInvalidOperation(
+                    "wsp15_score.total must be an integer in 4..20."
+                )
+            if len(out) == 4 and sum(out[d] for d in dims) != total:
+                raise WaveInvalidOperation(
+                    "wsp15_score.total does not match dimension sum."
+                )
+            out["total"] = total
+        elif len(out) == 4:
+            out["total"] = sum(out[d] for d in dims)
+        else:
+            raise WaveInvalidOperation(
+                "wsp15_score requires total or all 4 dimensions."
+            )
+        return out
+    raise WaveInvalidOperation("Invalid wsp15_score payload.")
+
+
 def validate_postgres_dsn(dsn: str, *, require_tls: bool = True) -> str:
     """Validate PostgreSQL DSN syntax and TLS enforcement without logging secrets."""
     if not isinstance(dsn, str) or not dsn:
@@ -422,8 +481,22 @@ V002_wave_attachments_quotas = WaveMigration(
 V003_wave_kitchen_tickets = WaveMigration(
     version=3,
     name="V003_wave_kitchen_tickets",
-    description="Authoritative Kitchen ticket state, idempotency keys, and chained receipts.",
+    description="Authoritative Kitchen directions, ticket state, idempotency keys, and chained receipts.",
     upgrade_sql=(
+        """
+        CREATE TABLE IF NOT EXISTS wave_kitchen_directions (
+            ticket_id TEXT PRIMARY KEY,
+            wavelet_uri TEXT NOT NULL,
+            principal_id TEXT NOT NULL,
+            agent_id TEXT NOT NULL,
+            session_id TEXT NOT NULL,
+            direction_text TEXT NOT NULL,
+            metadata_json TEXT NOT NULL,
+            revision BIGINT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """,
         """
         CREATE TABLE IF NOT EXISTS wave_kitchen_tickets (
             ticket_id TEXT PRIMARY KEY,
@@ -489,6 +562,7 @@ V003_wave_kitchen_tickets = WaveMigration(
         "DROP TABLE IF EXISTS wave_kitchen_receipts",
         "DROP TABLE IF EXISTS wave_kitchen_idempotency",
         "DROP TABLE IF EXISTS wave_kitchen_tickets",
+        "DROP TABLE IF EXISTS wave_kitchen_directions",
     ),
 )
 
@@ -1513,6 +1587,193 @@ class PostgresWaveStore:
             "updated_at": str(row["updated_at"]),
         }
 
+    def ensure_kitchen_direction(
+        self,
+        *,
+        ticket_id: str,
+        wavelet_uri: str,
+        principal_id: str,
+        agent_id: str = "agent_0102",
+        session_id: str = "session-1",
+        direction_text: str,
+        metadata: Optional[Mapping[str, Any]] = None,
+        idempotency_key: str = "",
+    ) -> Dict[str, Any]:
+        clean_id = _validate_ticket_id(ticket_id)
+        clean_uri = WaveletName.from_uri(wavelet_uri).uri
+        clean_principal = _validate_actor(principal_id)
+        clean_agent = _validate_actor(agent_id)
+        clean_session = _validate_idempotency_key(session_id, "session_id")
+        clean_text = normalize_nfc_text(
+            direction_text, max_len=MAX_OP_CHARS, allow_newlines=True
+        )
+        if metadata is None:
+            meta_obj: Dict[str, Any] = {}
+        elif isinstance(metadata, Mapping):
+            meta_obj = dict(metadata)
+            assert_no_prototype_keys(meta_obj)
+        else:
+            raise WaveInvalidOperation("metadata must be a mapping or None.")
+
+        clean_idem: Optional[str] = None
+        if idempotency_key:
+            clean_idem = _validate_idempotency_key(idempotency_key)
+        elif not isinstance(idempotency_key, str):
+            raise WaveInvalidOperation("Invalid idempotency_key.")
+
+        payload_hash = sha256_hex(
+            canonical_json(
+                {
+                    "command": "create_direction",
+                    "ticket_id": clean_id,
+                    "wavelet_uri": clean_uri,
+                    "principal_id": clean_principal,
+                    "agent_id": clean_agent,
+                    "session_id": clean_session,
+                    "direction_text": clean_text,
+                    "metadata": meta_obj,
+                }
+            )
+        )
+        now_iso = _utc_now_iso()
+
+        with self._transaction() as conn:
+            is_sqlite = _is_sqlite_conn(conn)
+            if clean_idem is not None:
+                idem_row = _row_to_dict(
+                    _execute_sql(
+                        conn,
+                        """
+                        SELECT payload_hash, receipt_json
+                        FROM wave_kitchen_idempotency
+                        WHERE ticket_id = %s AND idempotency_key = %s
+                        """,
+                        (clean_id, clean_idem),
+                    )
+                )
+                if idem_row is not None:
+                    if str(idem_row["payload_hash"]) == payload_hash:
+                        return json.loads(str(idem_row["receipt_json"]))
+                    raise WaveIdempotencyConflict(
+                        f"Idempotency key {clean_idem!r} already committed with different payload."
+                    )
+
+            dir_sql = "SELECT ticket_id FROM wave_kitchen_directions WHERE ticket_id = %s"
+            tkt_sql = "SELECT ticket_id FROM wave_kitchen_tickets WHERE ticket_id = %s"
+            if not is_sqlite:
+                dir_sql += " FOR UPDATE"
+                tkt_sql += " FOR UPDATE"
+            if _row_to_dict(_execute_sql(conn, dir_sql, (clean_id,))) is not None:
+                raise WaveVersionConflict(
+                    f"Direction already exists for ticket {clean_id!r}."
+                )
+            if _row_to_dict(_execute_sql(conn, tkt_sql, (clean_id,))) is not None:
+                raise WaveVersionConflict(
+                    f"Ticket {clean_id!r} already exists."
+                )
+
+            _execute_sql(
+                conn,
+                """
+                INSERT INTO wave_kitchen_directions (
+                    ticket_id, wavelet_uri, principal_id, agent_id, session_id,
+                    direction_text, metadata_json, revision, created_at, updated_at
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, 1, %s, %s)
+                """,
+                (
+                    clean_id,
+                    clean_uri,
+                    clean_principal,
+                    clean_agent,
+                    clean_session,
+                    clean_text,
+                    canonical_json(meta_obj),
+                    now_iso,
+                    now_iso,
+                ),
+            )
+
+            record: Dict[str, Any] = {
+                "ticket_id": clean_id,
+                "wavelet_uri": clean_uri,
+                "principal_id": clean_principal,
+                "agent_id": clean_agent,
+                "session_id": clean_session,
+                "direction_text": clean_text,
+                "metadata": meta_obj,
+                "revision": 1,
+                "created_at": now_iso,
+                "updated_at": now_iso,
+            }
+            if clean_idem is not None:
+                _execute_sql(
+                    conn,
+                    """
+                    INSERT INTO wave_kitchen_idempotency (
+                        ticket_id, idempotency_key, command, payload_hash, receipt_json, created_at
+                    ) VALUES (%s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        clean_id,
+                        clean_idem,
+                        "create_direction",
+                        payload_hash,
+                        canonical_json(record),
+                        now_iso,
+                    ),
+                )
+
+            _execute_sql(
+                conn,
+                """
+                INSERT INTO wave_audit_log (
+                    event_type, principal_id, tenant_id, wavelet_uri,
+                    policy_revision, detail_json, created_at
+                ) VALUES (%s, %s, %s, %s, NULL, %s, %s)
+                """,
+                (
+                    "KITCHEN_DIRECTION_CREATED",
+                    clean_principal,
+                    WaveletName.from_uri(clean_uri).tenant_id,
+                    clean_uri,
+                    canonical_json(
+                        {
+                            "ticket_id": clean_id,
+                            "agent_id": clean_agent,
+                            "session_id": clean_session,
+                            "revision": 1,
+                        }
+                    ),
+                    now_iso,
+                ),
+            )
+            return record
+
+    def get_kitchen_direction(self, ticket_id: str) -> Optional[Dict[str, Any]]:
+        clean_id = _validate_ticket_id(ticket_id)
+        with self._open_session() as conn:
+            row = _row_to_dict(
+                _execute_sql(
+                    conn,
+                    "SELECT * FROM wave_kitchen_directions WHERE ticket_id = %s",
+                    (clean_id,),
+                )
+            )
+            if row is None:
+                return None
+            return {
+                "ticket_id": str(row["ticket_id"]),
+                "wavelet_uri": str(row["wavelet_uri"]),
+                "principal_id": str(row["principal_id"]),
+                "agent_id": str(row["agent_id"]),
+                "session_id": str(row["session_id"]),
+                "direction_text": str(row["direction_text"]),
+                "metadata": json.loads(str(row["metadata_json"])),
+                "revision": int(row["revision"]),
+                "created_at": str(row["created_at"]),
+                "updated_at": str(row["updated_at"]),
+            }
+
     def ensure_kitchen_ticket(
         self,
         *,
@@ -1524,6 +1785,10 @@ class PostgresWaveStore:
         direction_principal_id: Optional[str] = None,
         metadata: Mapping[str, Any] = (),
         initial_status: str = "READY",
+        idempotency_key: Optional[str] = None,
+        actor_principal_id: Optional[str] = None,
+        actor_agent_id: str = "agent_0102",
+        actor_session_id: str = "session-1",
     ) -> Dict[str, Any]:
         clean_id = _validate_ticket_id(ticket_id)
         clean_title = normalize_nfc_text(title, max_len=240, allow_newlines=False)
@@ -1535,29 +1800,94 @@ class PostgresWaveStore:
         if direction_principal_id is not None:
             _validate_actor(direction_principal_id)
 
-        if wsp15_score is None:
-            score_obj: Dict[str, int] = {"total": 4}
-        elif type(wsp15_score) is int:
-            if not 4 <= wsp15_score <= 20:
-                raise WaveInvalidOperation("wsp15_score must be in 4..20.")
-            score_obj = {"total": wsp15_score}
-        elif isinstance(wsp15_score, Mapping):
-            assert_no_prototype_keys(wsp15_score)
-            score_obj = {str(k): int(v) for k, v in wsp15_score.items()}
-        else:
-            raise WaveInvalidOperation("Invalid wsp15_score.")
-
-        if not isinstance(owned_files, (list, tuple)) or len(owned_files) > MAX_JSON_ITEMS:
-            raise WaveInvalidOperation("Invalid owned_files sequence.")
-        clean_files = [
-            normalize_nfc_text(item, max_len=260, allow_newlines=False) for item in owned_files
-        ]
+        score_obj = _validate_wsp15_score(wsp15_score)
+        clean_files = list(_validate_owned_files(owned_files))
         meta_obj = dict(metadata) if isinstance(metadata, Mapping) else {}
         assert_no_prototype_keys(meta_obj)
+
+        clean_idem: Optional[str] = None
+        if idempotency_key is not None:
+            clean_idem = _validate_idempotency_key(idempotency_key)
+        clean_principal = (
+            _validate_actor(actor_principal_id)
+            if actor_principal_id is not None
+            else (direction_principal_id or "system")
+        )
+        clean_agent = _validate_actor(actor_agent_id)
+        clean_session = _validate_idempotency_key(actor_session_id, "actor_session_id")
+
+        payload_hash = sha256_hex(
+            canonical_json(
+                {
+                    "command": "create_ticket",
+                    "ticket_id": clean_id,
+                    "title": clean_title,
+                    "wavelet_uri": clean_uri,
+                    "wsp15_score": score_obj,
+                    "owned_files": clean_files,
+                    "direction_principal_id": direction_principal_id,
+                    "metadata": meta_obj,
+                    "initial_status": initial_status,
+                    "actor_principal_id": clean_principal,
+                    "actor_agent_id": clean_agent,
+                    "actor_session_id": clean_session,
+                }
+            )
+        )
         now = _utc_now_iso()
 
         with self._transaction() as conn:
             is_sqlite = _is_sqlite_conn(conn)
+            if clean_idem is not None:
+                idem_row = _row_to_dict(
+                    _execute_sql(
+                        conn,
+                        """
+                        SELECT payload_hash, receipt_json
+                        FROM wave_kitchen_idempotency
+                        WHERE ticket_id = %s AND idempotency_key = %s
+                        """,
+                        (clean_id, clean_idem),
+                    )
+                )
+                if idem_row is not None:
+                    if str(idem_row["payload_hash"]) == payload_hash:
+                        return json.loads(str(idem_row["receipt_json"]))
+                    raise WaveIdempotencyConflict(
+                        f"Idempotency key {clean_idem!r} already committed with different payload."
+                    )
+
+            existing_sql = "SELECT * FROM wave_kitchen_tickets WHERE ticket_id = %s"
+            if not is_sqlite:
+                existing_sql += " FOR UPDATE"
+            existing_row = _row_to_dict(_execute_sql(conn, existing_sql, (clean_id,)))
+            if existing_row is not None:
+                if clean_idem is not None:
+                    raise WaveVersionConflict(
+                        f"Ticket {clean_id!r} already exists with a different idempotency key."
+                    )
+                return self._decode_ticket_row(existing_row)
+
+            dir_row = _row_to_dict(
+                _execute_sql(
+                    conn,
+                    "SELECT wavelet_uri, principal_id FROM wave_kitchen_directions WHERE ticket_id = %s",
+                    (clean_id,),
+                )
+            )
+            effective_uri = clean_uri
+            effective_dir_principal = direction_principal_id
+            if dir_row is not None:
+                dir_uri = str(dir_row["wavelet_uri"])
+                if effective_uri is not None and effective_uri != dir_uri:
+                    raise WaveInvalidOperation(
+                        "Ticket wavelet_uri conflicts with recorded direction."
+                    )
+                if effective_uri is None:
+                    effective_uri = dir_uri
+                if effective_dir_principal is None:
+                    effective_dir_principal = str(dir_row["principal_id"])
+
             _execute_sql(
                 conn,
                 """
@@ -1567,27 +1897,112 @@ class PostgresWaveStore:
                     builders_json, builder_sessions_json, metadata_json,
                     created_at, updated_at
                 ) VALUES (%s, %s, 1, %s, %s, %s, %s, %s, '[]', '[]', %s, %s, %s)
-                ON CONFLICT (ticket_id) DO NOTHING
                 """,
                 (
                     clean_id,
                     initial_status,
-                    clean_uri,
+                    effective_uri,
                     clean_title,
                     canonical_json(score_obj),
                     canonical_json(clean_files),
-                    direction_principal_id,
+                    effective_dir_principal,
                     canonical_json(meta_obj),
                     now,
                     now,
                 ),
             )
-            select_sql = "SELECT * FROM wave_kitchen_tickets WHERE ticket_id = %s"
-            if not is_sqlite:
-                select_sql += " FOR UPDATE"
-            row = _row_to_dict(_execute_sql(conn, select_sql, (clean_id,)))
-            assert row is not None
-            return self._decode_ticket_row(row)
+
+            created_row = _row_to_dict(
+                _execute_sql(
+                    conn,
+                    "SELECT * FROM wave_kitchen_tickets WHERE ticket_id = %s",
+                    (clean_id,),
+                )
+            )
+            assert created_row is not None
+            decoded = self._decode_ticket_row(created_row)
+
+            last_receipt = _row_to_dict(
+                _execute_sql(
+                    conn,
+                    """
+                    SELECT receipt_hash
+                    FROM wave_kitchen_receipts
+                    WHERE ticket_id = %s
+                    ORDER BY seq DESC
+                    LIMIT 1
+                    """,
+                    (clean_id,),
+                )
+            )
+            prev_hash = (
+                str(last_receipt["receipt_hash"])
+                if last_receipt is not None
+                else sha256_hex(f"wave.v1:kitchen:genesis:{clean_id}")
+            )
+            receipt_idem = clean_idem or f"create-{clean_id}"
+            receipt_core: Dict[str, Any] = {
+                **decoded,
+                "command": "create_ticket",
+                "from_status": None,
+                "to_status": initial_status,
+                "actor_principal_id": clean_principal,
+                "actor_agent_id": clean_agent,
+                "actor_session_id": clean_session,
+                "idempotency_key": receipt_idem,
+                "recorded_at": now,
+            }
+            receipt_hash = sha256_hex(
+                canonical_json(
+                    {
+                        "prev_receipt_hash": prev_hash,
+                        "receipt": receipt_core,
+                        "payload_hash": payload_hash,
+                    }
+                )
+            )
+            receipt_core["receipt_hash"] = receipt_hash
+            receipt_core["prev_receipt_hash"] = prev_hash
+            receipt_json = canonical_json(receipt_core)
+
+            _execute_sql(
+                conn,
+                """
+                INSERT INTO wave_kitchen_receipts (
+                    ticket_id, command, from_status, to_status, revision,
+                    actor_principal_id, actor_agent_id, actor_session_id,
+                    idempotency_key, payload_hash, receipt_hash, prev_receipt_hash,
+                    receipt_json, created_at
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    clean_id,
+                    "create_ticket",
+                    None,
+                    initial_status,
+                    1,
+                    clean_principal,
+                    clean_agent,
+                    clean_session,
+                    receipt_idem,
+                    payload_hash,
+                    receipt_hash,
+                    prev_hash,
+                    receipt_json,
+                    now,
+                ),
+            )
+            if clean_idem is not None:
+                _execute_sql(
+                    conn,
+                    """
+                    INSERT INTO wave_kitchen_idempotency (
+                        ticket_id, idempotency_key, command, payload_hash, receipt_json, created_at
+                    ) VALUES (%s, %s, %s, %s, %s, %s)
+                    """,
+                    (clean_id, clean_idem, "create_ticket", payload_hash, receipt_json, now),
+                )
+            return receipt_core
 
     def get_kitchen_ticket(self, ticket_id: str) -> Optional[Dict[str, Any]]:
         clean_id = _validate_ticket_id(ticket_id)
@@ -1707,8 +2122,8 @@ class PostgresWaveStore:
                 claim_id = str(clean_payload.get("claim_id") or clean_idem)
                 if clean_payload.get("lease_expires_at") is not None:
                     lease_expires_at = str(clean_payload["lease_expires_at"])
-                if clean_principal not in builders:
-                    builders.append(clean_principal)
+                if clean_agent not in builders:
+                    builders.append(clean_agent)
                 if clean_session not in builder_sessions:
                     builder_sessions.append(clean_session)
             elif to_status == "REVIEW":
@@ -2002,10 +2417,16 @@ class PostgresWaveStore:
                     )
                 )
 
+            kitchen_directions: List[Dict[str, Any]] = []
             kitchen_tickets: List[Dict[str, Any]] = []
             kitchen_idempotency: List[Dict[str, Any]] = []
             kitchen_receipts: List[Dict[str, Any]] = []
             if schema_version >= 3:
+                kitchen_directions = _rows_to_dicts(
+                    _execute_sql(
+                        conn, "SELECT * FROM wave_kitchen_directions ORDER BY ticket_id ASC"
+                    )
+                )
                 kitchen_tickets = _rows_to_dicts(
                     _execute_sql(
                         conn, "SELECT * FROM wave_kitchen_tickets ORDER BY ticket_id ASC"
@@ -2037,6 +2458,7 @@ class PostgresWaveStore:
             "audit_log": audit_log,
             "attachments": attachments,
             "tenant_quotas": tenant_quotas,
+            "kitchen_directions": kitchen_directions,
             "kitchen_tickets": kitchen_tickets,
             "kitchen_idempotency": kitchen_idempotency,
             "kitchen_receipts": kitchen_receipts,
@@ -2058,6 +2480,7 @@ class PostgresWaveStore:
                 _execute_sql(conn, "DELETE FROM wave_kitchen_receipts")
                 _execute_sql(conn, "DELETE FROM wave_kitchen_idempotency")
                 _execute_sql(conn, "DELETE FROM wave_kitchen_tickets")
+                _execute_sql(conn, "DELETE FROM wave_kitchen_directions")
             if current_ver >= 2 or schema_version >= 2:
                 _execute_sql(conn, "DELETE FROM wave_tenant_quotas")
                 _execute_sql(conn, "DELETE FROM wave_attachments")
@@ -2249,6 +2672,28 @@ class PostgresWaveStore:
                     )
 
             if schema_version >= 3:
+                for kd in payload.get("kitchen_directions", ()):
+                    _execute_sql(
+                        conn,
+                        """
+                        INSERT INTO wave_kitchen_directions (
+                            ticket_id, wavelet_uri, principal_id, agent_id, session_id,
+                            direction_text, metadata_json, revision, created_at, updated_at
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (
+                            kd["ticket_id"],
+                            kd["wavelet_uri"],
+                            kd["principal_id"],
+                            kd["agent_id"],
+                            kd["session_id"],
+                            kd["direction_text"],
+                            kd["metadata_json"],
+                            int(kd["revision"]),
+                            kd["created_at"],
+                            kd["updated_at"],
+                        ),
+                    )
                 for kt in payload.get("kitchen_tickets", ()):
                     _execute_sql(
                         conn,
@@ -2537,6 +2982,7 @@ class WaveBackupManager:
                 "grants": len(payload.get("grants", ())),
                 "drafts": len(payload.get("drafts", ())),
                 "audit_log": len(payload.get("audit_log", ())),
+                "kitchen_directions": len(payload.get("kitchen_directions", ())),
                 "kitchen_tickets": len(payload.get("kitchen_tickets", ())),
             },
         }

@@ -204,6 +204,7 @@ class Phase4PostgresRecoveryTests(unittest.TestCase):
                 }
                 self.assertIn("wave_attachments", tables_after_reup)
                 self.assertIn("wave_tenant_quotas", tables_after_reup)
+                self.assertIn("wave_kitchen_directions", tables_after_reup)
                 self.assertIn("wave_kitchen_tickets", tables_after_reup)
                 self.assertIn("wave_kitchen_receipts", tables_after_reup)
             finally:
@@ -388,6 +389,11 @@ class Phase4PostgresRecoveryTests(unittest.TestCase):
                 self.assertGreaterEqual(grant_rec["policy_revision"], 8)
 
                 auth_b = WaveAccessController(worker_b_store)
+                self.assertTrue(auth_b.has_wavelet_grants(name.uri))
+                self.assertTrue(auth_b.is_active("member_42", "alpha_tenant", name.uri))
+                self.assertEqual(
+                    len(auth_b.list_active_grants_for_principal("member_42")), 1
+                )
                 decision = auth_b.authorize_wave_action(
                     principal_id="member_42",
                     name=name,
@@ -395,13 +401,16 @@ class Phase4PostgresRecoveryTests(unittest.TestCase):
                 )
                 self.assertTrue(decision["authorized"])
 
-                # Revocation on Worker A immediately blocks Worker B on reload
+                # Revocation on Worker A is immediately visible on live Worker B methods
                 revoke_res = auth_a.revoke(
                     principal_id="member_42",
                     tenant_id="alpha_tenant",
                     wavelet_uri=name.uri,
                 )
                 self.assertEqual(revoke_res["revoked_count"], 1)
+                self.assertFalse(auth_b.is_active("member_42", "alpha_tenant", name.uri))
+                self.assertEqual(auth_b.list_active_grants_for_principal("member_42"), [])
+                self.assertTrue(auth_b.has_wavelet_grants(name.uri))
 
                 grants_b, max_rev_b = worker_b_store.load_grants()
                 self.assertEqual(len(grants_b), 1)
@@ -422,32 +431,147 @@ class Phase4PostgresRecoveryTests(unittest.TestCase):
     def test_kitchen_ticket_cas_and_idempotency(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             db_path = Path(tmp) / "kitchen.db"
-            store = PostgresWaveStore(connection_factory=_sqlite_factory(db_path))
+            worker_a = PostgresWaveStore(connection_factory=_sqlite_factory(db_path))
+            worker_b = PostgresWaveStore(connection_factory=_sqlite_factory(db_path))
             try:
-                ticket = store.ensure_kitchen_ticket(
+                name = WaveletName("alpha_tenant", "tile_k1", "steward", "main")
+                # Cross-worker direction creation and lookup
+                direction = worker_a.ensure_kitchen_direction(
+                    ticket_id="KITCHEN-101",
+                    wavelet_uri=name.uri,
+                    principal_id="012",
+                    agent_id="director_agent",
+                    session_id="dir-sess-1",
+                    direction_text="Harden PostgreSQL persistence and receipts.",
+                    metadata={"priority": "P0"},
+                    idempotency_key="dir_idem_101",
+                )
+                self.assertEqual(direction["revision"], 1)
+                self.assertEqual(
+                    worker_a.ensure_kitchen_direction(
+                        ticket_id="KITCHEN-101",
+                        wavelet_uri=name.uri,
+                        principal_id="012",
+                        agent_id="director_agent",
+                        session_id="dir-sess-1",
+                        direction_text="Harden PostgreSQL persistence and receipts.",
+                        metadata={"priority": "P0"},
+                        idempotency_key="dir_idem_101",
+                    ),
+                    direction,
+                )
+                with self.assertRaises(WaveVersionConflict):
+                    worker_b.ensure_kitchen_direction(
+                        ticket_id="KITCHEN-101",
+                        wavelet_uri=name.uri,
+                        principal_id="012",
+                        direction_text="Duplicate direction",
+                    )
+                loaded_dir = worker_b.get_kitchen_direction("KITCHEN-101")
+                self.assertIsNotNone(loaded_dir)
+                assert loaded_dir is not None
+                self.assertEqual(loaded_dir["direction_text"], "Harden PostgreSQL persistence and receipts.")
+                self.assertEqual(loaded_dir["metadata"], {"priority": "P0"})
+
+                # Invalid wsp15_score sums and traversal owned_files fail closed
+                with self.assertRaises(WaveInvalidOperation):
+                    worker_a.ensure_kitchen_ticket(
+                        ticket_id="KITCHEN-BAD-SCORE",
+                        title="Bad score sum",
+                        wsp15_score={
+                            "complexity": 2,
+                            "importance": 3,
+                            "deferability": 2,
+                            "impact": 3,
+                            "total": 19,
+                        },
+                    )
+                for bad_path in ("../secret.py", "/etc/passwd", "a/./b.py", "dir\\..\\escape.py"):
+                    with self.assertRaises(WaveInvalidOperation):
+                        worker_a.ensure_kitchen_ticket(
+                            ticket_id="KITCHEN-BAD-PATH",
+                            title="Traversal path",
+                            owned_files=(bad_path,),
+                        )
+
+                ticket = worker_a.ensure_kitchen_ticket(
                     ticket_id="KITCHEN-101",
                     title="Harden persistence layer",
                     wsp15_score={"complexity": 3, "importance": 5, "deferability": 4, "impact": 5, "total": 17},
                     owned_files=("engine/wave/postgres_store.py",),
                     direction_principal_id="012",
+                    idempotency_key="create_idem_101",
+                    actor_principal_id="012",
+                    actor_agent_id="creator_agent",
+                    actor_session_id="create-sess-1",
                 )
                 self.assertEqual(ticket["status"], "READY")
                 self.assertEqual(ticket["revision"], 1)
+                self.assertEqual(ticket["wavelet_uri"], name.uri)
+                self.assertEqual(ticket["command"], "create_ticket")
+                self.assertIsNone(ticket["from_status"])
+                self.assertEqual(ticket["to_status"], "READY")
+                self.assertTrue(ticket["receipt_hash"])
+
+                # Replay create_ticket idempotently; mismatch fails closed
+                self.assertEqual(
+                    worker_b.ensure_kitchen_ticket(
+                        ticket_id="KITCHEN-101",
+                        title="Harden persistence layer",
+                        wsp15_score={"complexity": 3, "importance": 5, "deferability": 4, "impact": 5, "total": 17},
+                        owned_files=("engine/wave/postgres_store.py",),
+                        direction_principal_id="012",
+                        idempotency_key="create_idem_101",
+                        actor_principal_id="012",
+                        actor_agent_id="creator_agent",
+                        actor_session_id="create-sess-1",
+                    ),
+                    ticket,
+                )
+                with self.assertRaises(WaveIdempotencyConflict):
+                    worker_b.ensure_kitchen_ticket(
+                        ticket_id="KITCHEN-101",
+                        title="Different title",
+                        wsp15_score={"complexity": 3, "importance": 5, "deferability": 4, "impact": 5, "total": 17},
+                        owned_files=("engine/wave/postgres_store.py",),
+                        direction_principal_id="012",
+                        idempotency_key="create_idem_101",
+                        actor_principal_id="012",
+                        actor_agent_id="creator_agent",
+                        actor_session_id="create-sess-1",
+                    )
+
+                # Verify create_ticket receipt row exists in wave_kitchen_receipts
+                raw_conn = sqlite3.connect(str(db_path))
+                try:
+                    raw_conn.row_factory = sqlite3.Row
+                    create_rows = raw_conn.execute(
+                        "SELECT command, from_status, to_status, revision FROM wave_kitchen_receipts WHERE ticket_id = ?",
+                        ("KITCHEN-101",),
+                    ).fetchall()
+                finally:
+                    raw_conn.close()
+                self.assertEqual(len(create_rows), 1)
+                self.assertEqual(create_rows[0]["command"], "create_ticket")
+                self.assertIsNone(create_rows[0]["from_status"])
+                self.assertEqual(create_rows[0]["to_status"], "READY")
+                self.assertEqual(create_rows[0]["revision"], 1)
 
                 barrier = threading.Barrier(2)
                 results: List[Any] = []
                 lock = threading.Lock()
 
-                def _claim(builder: str, idem: str) -> None:
+                def _claim(st: PostgresWaveStore, builder_p: str, builder_a: str, idem: str) -> None:
                     barrier.wait()
                     try:
-                        rec = store.transition_kitchen_ticket(
+                        rec = st.transition_kitchen_ticket(
                             ticket_id="KITCHEN-101",
                             to_status="CLAIMED",
                             expected_revision=1,
                             idempotency_key=idem,
-                            actor_principal_id=builder,
-                            payload={"claim_id": f"claim_{builder}"},
+                            actor_principal_id=builder_p,
+                            actor_agent_id=builder_a,
+                            payload={"claim_id": f"claim_{builder_p}"},
                         )
                         with lock:
                             results.append(("ok", rec))
@@ -455,8 +579,12 @@ class Phase4PostgresRecoveryTests(unittest.TestCase):
                         with lock:
                             results.append(("err", exc))
 
-                t1 = threading.Thread(target=_claim, args=("builder_1", "idem_claim_1"))
-                t2 = threading.Thread(target=_claim, args=("builder_2", "idem_claim_2"))
+                t1 = threading.Thread(
+                    target=_claim, args=(worker_a, "builder_p1", "builder_agent_1", "idem_claim_1")
+                )
+                t2 = threading.Thread(
+                    target=_claim, args=(worker_b, "builder_p2", "builder_agent_2", "idem_claim_2")
+                )
                 t1.start()
                 t2.start()
                 t1.join(timeout=10)
@@ -472,37 +600,47 @@ class Phase4PostgresRecoveryTests(unittest.TestCase):
                 self.assertEqual(win_receipt["revision"], 2)
                 self.assertEqual(win_receipt["status"], "CLAIMED")
 
+                # Verify builders_json tracks actor_agent_id (not actor_principal_id)
+                claimed_ticket = worker_b.get_kitchen_ticket("KITCHEN-101")
+                assert claimed_ticket is not None
+                self.assertEqual(claimed_ticket["builders"], [win_receipt["actor_agent_id"]])
+                self.assertNotIn(win_receipt["actor_principal_id"], claimed_ticket["builders"])
+
                 # Idempotency replay succeeds, payload mismatch fails closed
-                replay = store.transition_kitchen_ticket(
+                replay = worker_b.transition_kitchen_ticket(
                     ticket_id="KITCHEN-101",
                     to_status="CLAIMED",
                     expected_revision=1,
                     idempotency_key=win_receipt["idempotency_key"],
                     actor_principal_id=win_receipt["actor_principal_id"],
+                    actor_agent_id=win_receipt["actor_agent_id"],
                     payload={"claim_id": f"claim_{win_receipt['actor_principal_id']}"},
                 )
                 self.assertEqual(replay, win_receipt)
 
                 with self.assertRaises(WaveIdempotencyConflict):
-                    store.transition_kitchen_ticket(
+                    worker_b.transition_kitchen_ticket(
                         ticket_id="KITCHEN-101",
                         to_status="CLAIMED",
                         expected_revision=1,
                         idempotency_key=win_receipt["idempotency_key"],
                         actor_principal_id=win_receipt["actor_principal_id"],
+                        actor_agent_id=win_receipt["actor_agent_id"],
                         payload={"claim_id": "tampered_claim"},
                     )
 
                 with self.assertRaises(WaveInvalidOperation):
-                    store.transition_kitchen_ticket(
+                    worker_a.transition_kitchen_ticket(
                         ticket_id="KITCHEN-101",
                         to_status="INTEGRATED",
                         expected_revision=2,
                         idempotency_key="idem_illegal",
                         actor_principal_id=win_receipt["actor_principal_id"],
+                        actor_agent_id=win_receipt["actor_agent_id"],
                     )
             finally:
-                store.close()
+                worker_a.close()
+                worker_b.close()
 
     def test_encrypted_backup_tamper_rejection_and_failover_restore(self) -> None:
         key = b"\x11" * 32
@@ -591,6 +729,13 @@ class Phase4PostgresRecoveryTests(unittest.TestCase):
                     role="owner",
                     ttl_seconds=1200,
                 )
+                src_store.ensure_kitchen_direction(
+                    ticket_id="KITCHEN-202",
+                    wavelet_uri=name.uri,
+                    principal_id="012",
+                    direction_text="Verify encrypted direction backup recovery",
+                    idempotency_key="dir_202",
+                )
                 src_store.ensure_kitchen_ticket(
                     ticket_id="KITCHEN-202",
                     title="Backup verification ticket",
@@ -654,7 +799,15 @@ class Phase4PostgresRecoveryTests(unittest.TestCase):
                 self.assertTrue(summary["hash_chain_verified"])
                 self.assertEqual(summary["counts"]["wavelets"], 1)
                 self.assertEqual(summary["counts"]["deltas"], 2)
+                self.assertEqual(summary["counts"]["kitchen_directions"], 1)
                 self.assertEqual(summary["counts"]["kitchen_tickets"], 1)
+                restored_dir = dst_store.get_kitchen_direction("KITCHEN-202")
+                self.assertIsNotNone(restored_dir)
+                assert restored_dir is not None
+                self.assertEqual(
+                    restored_dir["direction_text"],
+                    "Verify encrypted direction backup recovery",
+                )
 
                 self.assertTrue(dst_store.verify_hash_chain(name.uri))
                 restored_deltas = dst_store.load_deltas(name.uri)

@@ -414,15 +414,23 @@ class WaveAccessController:
 
     def is_active(self, principal_id: str, tenant_id: str, wavelet_uri: str) -> bool:
         with self._lock:
+            self._sync_from_store()
             now = float(self._time_provider())
             rec = self._grants.get((principal_id, tenant_id, wavelet_uri))
             active, _ = self._is_grant_active(rec, now)
             return active
 
+    def has_wavelet_grants(self, wavelet_uri: str) -> bool:
+        WaveletName.from_uri(wavelet_uri)
+        with self._lock:
+            self._sync_from_store()
+            return any(uri == wavelet_uri for (_pid, _tid, uri) in self._grants)
+
     def list_active_grants_for_principal(self, principal_id: str) -> List[Dict[str, Any]]:
         if not isinstance(principal_id, str) or not principal_id:
             return []
         with self._lock:
+            self._sync_from_store()
             now = float(self._time_provider())
             out: List[Dict[str, Any]] = []
             for (pid, _tid, _uri), rec in sorted(self._grants.items()):
