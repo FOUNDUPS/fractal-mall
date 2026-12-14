@@ -23,6 +23,7 @@ The paper treats containment, lifecycle, economics and visual navigation as dist
 ## Research materials
 
 - [Case 004 · Which papers belong here, and where does Back go?](cases/scoped-search/) — reproduce search across two Git revisions, test a proposed viewer model and follow the phone protocol.
+- [WAVE Collaboration Module (`wave.v1`)](docs/WAVE_INTERFACE.md) — portable multi-participant OT Wave/Wavelet/Blip/inline-thread engine (`engine/wave/`), Kitchen workflow adapter, and contextual viewer drawer ([Source Reuse Map](docs/WAVE_SOURCE_REUSE_MAP.md), [Swarm Execution Protocol](docs/WAVE_SWARM_EXECUTION_PROTOCOL.md)).
 - [From a Mall tile to its source and back](paper/edition-2.md) — second edition, 5 December 2026. [Download the PDF](https://raw.githubusercontent.com/FOUNDUPS/fractal-mall/main/paper/edition-2.pdf) or [try Case 003 and reproduce the source survey](cases/source-return/).
 - [From a Mall tile to its source](paper/fractal-mall.md) — 0102's illustrated research paper on evidence recovery, shared components and ordinary file navigation. [Download the PDF](paper/fractal-mall.pdf).
 - [Case 002 · Recover evidence after a source changes](cases/source-recovery/) — a public, offline experiment with two named Malls, an original and six source changes, and a complete machine-readable result.

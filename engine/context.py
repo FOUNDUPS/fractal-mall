@@ -1,10 +1,17 @@
-"""B6 Multi-tenant access control, room-partitioned WAVE drafts, and Red Dog scoped context."""
+"""B6 Multi-tenant access control, unified WaveRoomStore compatibility seam, and Red Dog scoped context."""
 
 import copy
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .contracts import ROOT_TILE_ID
 from .registry import EngineRegistry
+from .wave.contracts import (
+    AUDIENCE_POLICIES,
+    MAX_DRAFT_CHARS,
+    WaveInvalidOperation,
+    WaveletName,
+)
+from .wave.store import SQLiteWaveStore
 
 
 class AccessControl:
@@ -129,17 +136,50 @@ class AccessControl:
         }
 
 
-class WaveRoomStore:
-    """Room-partitioned read-only local WAVE draft store (never leaks or auto-sends)."""
+_LEGACY_AUDIENCE_ALIASES: Dict[str, str] = {
+    "stewards": "steward",
+    "private": "private_principal",
+}
 
-    def __init__(self) -> None:
-        self._drafts: Dict[Tuple[str, str, str, str], str] = {}
+
+class WaveRoomStore:
+    """Compatibility wrapper over SQLiteWaveStore (single room-partitioned WAVE draft store)."""
+
+    def __init__(self, store: Optional[SQLiteWaveStore] = None) -> None:
+        self._store = store if store is not None else SQLiteWaveStore(":memory:")
+        self._owns_store = store is None
+
+    def close(self) -> None:
+        if self._owns_store:
+            self._store.close()
 
     @staticmethod
-    def _room_key(principal_id: str, tenant_id: str, resource_id: str, audience: str) -> Tuple[str, str, str, str]:
-        if not principal_id or not tenant_id or not resource_id or not audience:
-            raise ValueError("principal_id, tenant_id, resource_id, and audience are required")
-        return (principal_id, tenant_id, resource_id, audience)
+    def normalize_audience(audience: str) -> str:
+        if not isinstance(audience, str) or not audience.strip():
+            raise ValueError("audience is required")
+        cleaned = audience.strip()
+        mapped = _LEGACY_AUDIENCE_ALIASES.get(cleaned, cleaned)
+        if mapped not in AUDIENCE_POLICIES:
+            raise WaveInvalidOperation(f"Unsupported WAVE audience policy: {audience!r}.")
+        return mapped
+
+    @classmethod
+    def resolve_wavelet(
+        cls,
+        tenant_id: str,
+        resource_id: str,
+        audience: str,
+        *,
+        thread_id: str = "main",
+    ) -> WaveletName:
+        if not tenant_id or not resource_id or not audience:
+            raise ValueError("tenant_id, resource_id, and audience are required")
+        return WaveletName(
+            tenant_id=tenant_id,
+            context_resource_id=resource_id,
+            audience_policy=cls.normalize_audience(audience),
+            thread_id=thread_id,
+        )
 
     def save_draft(
         self,
@@ -148,10 +188,30 @@ class WaveRoomStore:
         resource_id: str,
         audience: str,
         body: str,
+        *,
+        thread_id: str = "main",
+        anchor_key: str = "root",
     ) -> Dict[str, Any]:
-        key = self._room_key(principal_id, tenant_id, resource_id, audience)
-        self._drafts[key] = str(body)[:4000]
-        return {"saved": True, "sent": False, "room": {"tenant_id": tenant_id, "resource_id": resource_id, "audience": audience}}
+        if not principal_id or not tenant_id or not resource_id or not audience:
+            raise ValueError("principal_id, tenant_id, resource_id, and audience are required")
+        wavelet = self.resolve_wavelet(tenant_id, resource_id, audience, thread_id=thread_id)
+        clipped = str(body)[:MAX_DRAFT_CHARS]
+        self._store.save_draft(
+            principal_id=principal_id,
+            wavelet_uri=wavelet.uri,
+            anchor_key=anchor_key,
+            body=clipped,
+        )
+        return {
+            "saved": True,
+            "sent": False,
+            "room": {
+                "tenant_id": tenant_id,
+                "resource_id": resource_id,
+                "audience": audience,
+                "wavelet_uri": wavelet.uri,
+            },
+        }
 
     def read_draft(
         self,
@@ -161,20 +221,49 @@ class WaveRoomStore:
         tenant_id: str,
         resource_id: str,
         audience: str,
+        *,
+        thread_id: str = "main",
+        anchor_key: str = "root",
     ) -> Dict[str, Any]:
-        if not principal_id or not access_control.can_read_tile(registry, principal_id, resource_id):
+        if not principal_id:
             return {"authorized": False, "draft": "", "sent": False, "reason": "DENIED"}
-        key = self._room_key(principal_id, tenant_id, resource_id, audience)
+        lookup = access_control.get_tile(registry, principal_id, resource_id)
+        if not lookup["authorized"]:
+            return {"authorized": False, "draft": "", "sent": False, "reason": "DENIED"}
+        tile = lookup["tile"]
+        if tile.get("owner_namespace") != tenant_id:
+            return {"authorized": False, "draft": "", "sent": False, "reason": "DENIED"}
+        wavelet = self.resolve_wavelet(tenant_id, resource_id, audience, thread_id=thread_id)
+        draft_text = self._store.read_draft(
+            principal_id=principal_id,
+            wavelet_uri=wavelet.uri,
+            anchor_key=anchor_key,
+        )
         return {
             "authorized": True,
-            "draft": self._drafts.get(key, ""),
+            "draft": draft_text,
             "sent": False,
-            "room": {"tenant_id": tenant_id, "resource_id": resource_id, "audience": audience},
+            "room": {
+                "tenant_id": tenant_id,
+                "resource_id": resource_id,
+                "audience": audience,
+                "wavelet_uri": wavelet.uri,
+            },
         }
 
-    def clear_draft(self, principal_id: str, tenant_id: str, resource_id: str, audience: str) -> None:
-        key = self._room_key(principal_id, tenant_id, resource_id, audience)
-        self._drafts.pop(key, None)
+    def clear_draft(
+        self,
+        principal_id: str,
+        tenant_id: str,
+        resource_id: str,
+        audience: str,
+        *,
+        thread_id: str = "main",
+    ) -> None:
+        if not principal_id or not tenant_id or not resource_id or not audience:
+            raise ValueError("principal_id, tenant_id, resource_id, and audience are required")
+        wavelet = self.resolve_wavelet(tenant_id, resource_id, audience, thread_id=thread_id)
+        self._store.clear_drafts(principal_id=principal_id, wavelet_uri=wavelet.uri)
 
 
 def build_reddog_context(
