@@ -1,6 +1,6 @@
 # FoundUps Fractal Mall
 
-FoundUps Fractal Mall is an independent experimental notebook for building connected, navigable maps of information. This repository owns the tools, project skills, fixtures and tests. The first corpus is this repository's own committed tree. References to Foundups-Agent are pinned sources for WSP or historical research. All experiment code, test execution and repository changes belong here.
+This repository owns the portable Fractal Mall Engine, its source-mapping experiments and its synthetic acceptance fixtures. [Run the portable engine](#run-the-portable-engine) to try an empty shell and load an unfamiliar project. FoundUps Play consumes these contracts in [Foundups-Agent](https://github.com/FOUNDUPS/Foundups-Agent/blob/main/modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md), which owns the FoundUps product architecture and host integration.
 
 ## Run the first experiment
 
@@ -29,6 +29,31 @@ The paper treats containment, lifecycle, economics and visual navigation as dist
 - [Case 002 · Recover evidence after a source changes](cases/source-recovery/) — a public, offline experiment with two named Malls, an original and six source changes, and a complete machine-readable result.
 - [Evaluation protocol](PROTOCOL.md) — proposed comparison and independent grading.
 - [Case 001 · Which source supplied the displayed CABR?](cases/cube-cabr.md) — a disclosed, commit-pinned source trace. Runtime attribution remains open.
+
+## Run the portable engine
+
+From the repository root with Python 3 and Git installed, run:
+
+```sh
+python -m unittest discover -s tests -p test_b0_b7_engine.py
+python -m unittest discover -s tests -p test_wave_persistence_auth.py
+```
+
+The first suite starts empty, admits a package, rolls back a failed admission, rescans sources and checks an unfamiliar package under grant and revocation. The second exercises local WAVE storage, scoped search and membership changes. To inspect the empty viewer, run this Python from the repository root, open the printed loopback address and press Ctrl+C to stop:
+
+```python
+from engine.server import EngineServerState, create_engine_server
+
+state = EngineServerState()
+try:
+    with create_engine_server(state) as server:
+        print(f"http://127.0.0.1:{server.server_port}/", flush=True)
+        server.serve_forever()
+finally:
+    state.close()
+```
+
+Start with the [package and graph contracts](engine/contracts.py), [example packages](fixtures/baseline_packages/) and [WAVE interface and Kitchen adapter boundary](docs/WAVE_INTERFACE.md). The [second edition](paper/edition-2.md) explains why a shared source can have multiple callers and independent return paths. For FoundUps-specific scope, document admission and caller restoration, follow the consumer's [navigation contract](https://github.com/FOUNDUPS/Foundups-Agent/blob/main/modules/foundups/docs/PFMALL_MALL_NAVIGATION_CONTRACT.md) and [integration roadmap](https://github.com/FOUNDUPS/Foundups-Agent/blob/main/modules/foundups/pfmall/ROADMAP.md). Record both repository revisions when reproducing a cross-repository result.
 
 ## Revising the paper
 
