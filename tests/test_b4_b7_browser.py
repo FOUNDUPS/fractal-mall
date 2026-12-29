@@ -84,6 +84,50 @@ def max_edge_delta(a, b):
     )
 
 
+def check_caller_permissions(page, state, base_url):
+    """Keep the public caller while updating the private tiles around it."""
+    principal = "field_researcher"
+    private_id = "tile:workshop:private_key_note"
+    access = state.access_control
+    access.grant(principal, "workshop", private_id)
+    try:
+        page.goto(f"{base_url}/?principal={principal}", wait_until="domcontentloaded")
+        for name in ("root", "block", "notes"):
+            page.locator(f'.engine-tile[data-tile-id="tile:workshop:{name}"]').click()
+        sibling = page.locator(f'#engineRail [data-tile-id="{private_id}"]')
+        expect(sibling).to_be_visible()
+        page.locator('[data-cross-link-target="tile:observatory:module"]').click()
+        expect(page.locator("#engineBreadcrumb")).to_have_text("Calibration module")
+        access.revoke(principal, "workshop", private_id)
+        page.locator("#engineBtnBack").click()
+        expect(page.locator("#engineBreadcrumb")).to_have_text("bench_notes.md")
+        expect(sibling).to_have_count(0)
+        expect(page.locator('#engineRail [data-tile-id="tile:workshop:notes"]')).to_be_visible()
+
+        # A second Back must use the newly projected child count as well.
+        page.locator("#engineBtnBack").click()
+        expect(page.locator("#engineBreadcrumb")).to_have_text("Bench block")
+        expect(page.locator("#engineGrid .engine-tile")).to_have_count(1)
+        expect(page.locator("#engineGrid")).not_to_contain_text("private_audit_log.md")
+
+        # A revoked caller cannot be restored from history, even if its
+        # sibling is still public. The permitted fallback is the Mall root.
+        access.grant(principal, "workshop", private_id)
+        page.reload(wait_until="domcontentloaded")
+        for name in ("root", "block", "private_key_note"):
+            page.locator(f'.engine-tile[data-tile-id="tile:workshop:{name}"]').click()
+        expect(page.locator("#engineStageTitle")).to_have_text("private_audit_log.md")
+        page.locator('#engineRail [data-tile-id="tile:workshop:notes"]').click()
+        expect(page.locator("#engineBreadcrumb")).to_have_text("bench_notes.md")
+        access.revoke(principal, "workshop", private_id)
+        page.locator("#engineBtnBack").click()
+        expect(page.locator("#engineBreadcrumb")).to_have_text("Mall Root")
+        expect(page.locator("#engineGrid .engine-tile")).to_have_count(3)
+        expect(page.locator("body")).not_to_contain_text("private_audit_log.md")
+    finally:
+        access.revoke(principal, "workshop", private_id)
+
+
 def run_browser_checks(screenshot_dir: Path, out_json: Path) -> dict:
     screenshot_dir.mkdir(parents=True, exist_ok=True)
     out_json.parent.mkdir(parents=True, exist_ok=True)
@@ -234,6 +278,8 @@ def run_browser_checks(screenshot_dir: Path, out_json: Path) -> dict:
                                 assert "SECRET_CANARY_DO_NOT_LEAK_9481" not in body_text
                                 page.locator("#engineBtnHome").click()
                                 page.wait_for_function("() => document.querySelectorAll('#engineGrid .engine-tile').length === 3")
+
+                                check_caller_permissions(page, state, base_url)
 
                                 # Ignore expected HTTP 403 console error from the intentional denied-access probe above; fail on pageerrors
                                 non_denied_errors = [e for e in errors if "403" not in e]
