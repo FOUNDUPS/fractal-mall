@@ -110,20 +110,41 @@ def check_caller_permissions(page, state, base_url):
         expect(page.locator("#engineGrid .engine-tile")).to_have_count(1)
         expect(page.locator("#engineGrid")).not_to_contain_text("private_audit_log.md")
 
+        def visit_private_then_public():
+            access.grant(principal, "workshop", private_id)
+            page.reload(wait_until="domcontentloaded")
+            for name in ("root", "block", "private_key_note"):
+                page.locator(f'.engine-tile[data-tile-id="tile:workshop:{name}"]').click()
+            expect(page.locator("#engineStageTitle")).to_have_text("private_audit_log.md")
+            page.locator('#engineRail [data-tile-id="tile:workshop:notes"]').click()
+            expect(page.locator("#engineBreadcrumb")).to_have_text("bench_notes.md")
+
         # A revoked caller cannot be restored from history, even if its
         # sibling is still public. The permitted fallback is the Mall root.
-        access.grant(principal, "workshop", private_id)
-        page.reload(wait_until="domcontentloaded")
-        for name in ("root", "block", "private_key_note"):
-            page.locator(f'.engine-tile[data-tile-id="tile:workshop:{name}"]').click()
-        expect(page.locator("#engineStageTitle")).to_have_text("private_audit_log.md")
-        page.locator('#engineRail [data-tile-id="tile:workshop:notes"]').click()
-        expect(page.locator("#engineBreadcrumb")).to_have_text("bench_notes.md")
+        visit_private_then_public()
         access.revoke(principal, "workshop", private_id)
         page.locator("#engineBtnBack").click()
         expect(page.locator("#engineBreadcrumb")).to_have_text("Mall Root")
         expect(page.locator("#engineGrid .engine-tile")).to_have_count(3)
         expect(page.locator("body")).not_to_contain_text("private_audit_log.md")
+
+        # Revoke after Back has refreshed the graph but before the tile read.
+        # The denial screen must not repeat the revoked identifier or title.
+        visit_private_then_public()
+
+        def revoke_before_read(route):
+            access.revoke(principal, "workshop", private_id)
+            route.continue_()
+
+        page.route("**/api/tile?*", revoke_before_read, times=1)
+        page.locator("#engineBtnBack").click()
+        expect(page.locator("#engineBreadcrumb")).to_have_text("Access denied")
+        expect(page.locator("#engineStagePin")).to_be_empty()
+        expect(page.locator("body")).not_to_contain_text(private_id)
+        expect(page.locator("body")).not_to_contain_text("private_audit_log.md")
+        page.get_by_role("button", name="Return to Caller").click()
+        expect(page.locator("#engineBreadcrumb")).to_have_text("Bench block")
+        expect(page.locator("#engineGrid .engine-tile")).to_have_count(1)
     finally:
         access.revoke(principal, "workshop", private_id)
 

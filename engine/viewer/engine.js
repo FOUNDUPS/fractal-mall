@@ -207,7 +207,8 @@
     if (!resp?.ok || !payload?.authorized || payload.tile?.tile_id !== tileId || !state.graph) {
       teardownStageMedia();
       state.currentTileId = tileId;
-      renderDenied(tileId, payload?.reason || 'Tile unavailable.');
+      if (state.graph) delete state.graph.tiles[tileId];
+      renderDenied('Tile unavailable.');
       return;
     }
     const tile = payload.tile;
@@ -236,7 +237,11 @@
     }
   }
 
-  function renderDenied(tileId, reason) {
+  function renderDenied(reason) {
+    el('engineSearchInput').value = '';
+    el('engineBtnClear').hidden = true;
+    state.searchQuery = '';
+    state.searchResults = null;
     for (const id of ['engineGrid', 'engineRail', 'engineSearchStatus']) el(id).replaceChildren();
     docEl.dataset.engineState = 'denied';
     el('engineBreadcrumb').textContent = 'Access denied';
@@ -245,7 +250,7 @@
     const stage = el('engineStage');
     stage.hidden = false;
     el('engineStageTitle').textContent = 'Restricted or Unavailable';
-    el('engineStagePin').textContent = tileId;
+    el('engineStagePin').textContent = '';
     el('engineSurfaceTabs').replaceChildren();
 
     const body = el('engineStageBody');
@@ -277,11 +282,7 @@
       el('engineRevision').textContent = '';
       el('engineScopeTag').textContent = '';
       state.currentTileId = ROOT_ID;
-      state.searchQuery = '';
-      state.searchResults = null;
-      el('engineSearchInput').value = '';
-      el('engineBtnClear').hidden = true;
-      renderDenied('', 'Access unavailable.');
+      renderDenied('Access unavailable.');
       return false;
     }
     return epoch === navigationEpoch;
@@ -576,7 +577,7 @@
 
     const tile = currentTile();
     if (!tile) {
-      renderDenied(state.currentTileId, 'Tile not found in current projection.');
+      renderDenied('Tile not found in current projection.');
       return;
     }
     el('engineBreadcrumb').textContent = tile.tile_id === ROOT_ID ? 'Mall Root' : tile.display_name;

@@ -3,7 +3,7 @@
 ## 2026-12-29 — Recheck access when returning to a caller
 
 - The Workshop fixture grants a private sibling, visits an Observatory cross-link and withdraws the grant before Back. The public notes must reopen with only permitted siblings. A second Back verifies the filtered grid.
-- A separate return to a withdrawn caller must open the Mall root with the private title absent. Both checks run through the existing viewer controls.
+- A separate return to a withdrawn caller must open the Mall root with the private title absent. If revocation occurs after the graph response, the denied view must omit the tile ID and title. Return to Caller must still open the authorized parent.
 - Local verification in Chromium and WebKit at 390 × 844 and 1440 × 900 passed all four viewer runs and four WAVE runs. The fixtures use synthetic access and loopback storage.
 
 ## 2026-12-15 (Follow-up) — Unified `WaveRoomStore` & Merged B0–B7 Main Verification
