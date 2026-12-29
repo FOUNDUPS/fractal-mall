@@ -20,6 +20,7 @@
     waveLastRoom: null,
   };
 
+  let navigationEpoch = 0;
   let wavePanel = null;
 
   function resolveWaveContext(overrides = {}) {
@@ -121,7 +122,7 @@
       scrollTop: body ? body.scrollTop : 0,
       mediaTime: media ? Number(media.currentTime || 0) : state.activeMediaTime,
       searchQuery: state.searchQuery,
-      searchResults: state.searchResults,
+      searchResults: Boolean(state.searchResults),
     };
   }
 
@@ -136,14 +137,18 @@
     });
   }
 
-  async function loadGraph() {
+  async function loadGraph(epoch) {
     const resp = await fetch('/api/graph' + apiParams(), { cache: 'no-store' });
-    state.graph = await resp.json();
+    const graph = await resp.json();
+    if (epoch !== undefined && epoch !== navigationEpoch) return;
+    if (!resp.ok || !graph?.tiles?.[ROOT_ID]) throw new Error('Projection unavailable');
+    state.graph = graph;
     el('engineRevision').textContent = 'rev ' + String(state.graph.revision ?? 0);
     el('engineScopeTag').textContent = state.graph.scope || 'public';
   }
 
   function clearSearch() {
+    ++navigationEpoch;
     state.searchQuery = '';
     state.searchResults = null;
     el('engineSearchInput').value = '';
@@ -154,6 +159,7 @@
   }
 
   async function runSearch(query) {
+    const epoch = ++navigationEpoch;
     const cleaned = String(query || '').trim();
     if (!cleaned) {
       clearSearch();
@@ -162,6 +168,7 @@
     const scope = state.currentTileId !== ROOT_ID ? state.currentTileId : '';
     const resp = await fetch('/api/search' + apiParams({ q: cleaned, scope }), { cache: 'no-store' });
     const data = await resp.json();
+    if (epoch !== navigationEpoch) return;
     state.searchQuery = cleaned;
     state.searchResults = data.results || [];
     el('engineBtnClear').hidden = false;
@@ -175,6 +182,7 @@
 
   async function openTile(tileId, options = {}) {
     if (!tileId) return;
+    const epoch = ++navigationEpoch;
     const prev = captureViewFrame();
     if (options.pushHistory !== false && state.currentTileId !== tileId) {
       state.history.push(prev);
@@ -193,15 +201,16 @@
       return;
     }
 
-    const resp = await fetch('/api/tile' + apiParams({ id: tileId }), { cache: 'no-store' });
-    if (!resp.ok) {
-      const denied = await resp.json().catch(() => ({ reason: 'Tile unavailable.' }));
+    const resp = await fetch('/api/tile' + apiParams({ id: tileId }), { cache: 'no-store' }).catch(() => null);
+    const payload = await resp?.json().catch(() => null);
+    if (epoch !== navigationEpoch) return;
+    if (!resp?.ok || !payload?.authorized || payload.tile?.tile_id !== tileId || !state.graph) {
       teardownStageMedia();
       state.currentTileId = tileId;
-      renderDenied(tileId, denied.reason || 'Denied or unavailable.');
+      if (state.graph) delete state.graph.tiles[tileId];
+      renderDenied('Tile unavailable.');
       return;
     }
-    const payload = await resp.json();
     const tile = payload.tile;
     state.graph.tiles[tileId] = tile;
     teardownStageMedia();
@@ -228,7 +237,12 @@
     }
   }
 
-  function renderDenied(tileId, reason) {
+  function renderDenied(reason) {
+    el('engineSearchInput').value = '';
+    el('engineBtnClear').hidden = true;
+    state.searchQuery = '';
+    state.searchResults = null;
+    for (const id of ['engineGrid', 'engineRail', 'engineSearchStatus']) el(id).replaceChildren();
     docEl.dataset.engineState = 'denied';
     el('engineBreadcrumb').textContent = 'Access denied';
     el('engineGridWrap').hidden = true;
@@ -236,7 +250,7 @@
     const stage = el('engineStage');
     stage.hidden = false;
     el('engineStageTitle').textContent = 'Restricted or Unavailable';
-    el('engineStagePin').textContent = tileId;
+    el('engineStagePin').textContent = '';
     el('engineSurfaceTabs').replaceChildren();
 
     const body = el('engineStageBody');
@@ -257,12 +271,29 @@
     body.append(box);
   }
 
-  async function goBack() {
-    if (!state.history.length) {
-      openTile(ROOT_ID, { pushHistory: false });
-      return;
+  // Grants can change without a registry revision. The caller's own tile
+  // cannot establish permission for the sibling rail, counts or cross-links.
+  async function refreshCallerProjection(epoch) {
+    try {
+      await loadGraph(epoch);
+    } catch {
+      if (epoch !== navigationEpoch) return false;
+      state.graph = null;
+      el('engineRevision').textContent = '';
+      el('engineScopeTag').textContent = '';
+      state.currentTileId = ROOT_ID;
+      renderDenied('Access unavailable.');
+      return false;
     }
+    return epoch === navigationEpoch;
+  }
+
+  async function goBack() {
+    const epoch = ++navigationEpoch;
+    if (!(await refreshCallerProjection(epoch))) return;
+    if (!state.history.length) return openTile(ROOT_ID, { pushHistory: false });
     const prev = state.history.pop();
+    if (!state.graph.tiles[prev.tileId]) return openTile(ROOT_ID, { pushHistory: false });
     if (prev.searchResults) {
       teardownStageMedia();
       state.currentTileId = prev.tileId || ROOT_ID;
@@ -271,8 +302,10 @@
       try {
         const resp = await fetch('/api/search' + apiParams({ q: state.searchQuery, scope }), { cache: 'no-store' });
         const fresh = resp.ok ? await resp.json() : { authorized: false, results: [] };
+        if (epoch !== navigationEpoch) return;
         state.searchResults = fresh.authorized ? (fresh.results || []) : [];
       } catch {
+        if (epoch !== navigationEpoch) return;
         state.searchResults = [];
       }
       el('engineSearchInput').value = state.searchQuery;
@@ -280,7 +313,7 @@
       render();
       return;
     }
-    openTile(prev.tileId || ROOT_ID, {
+    return openTile(prev.tileId || ROOT_ID, {
       pushHistory: false,
       surface: prev.surface,
       chapterIndex: prev.chapterIndex,
@@ -310,6 +343,10 @@
   }
 
   function renderGrid(tilesToShow) {
+    for (const id of ['engineStageTitle', 'engineStagePin', 'engineSurfaceTabs', 'engineRail']) {
+      el(id).replaceChildren();
+    }
+    el('engineStageBody').replaceChildren();
     el('engineStage').hidden = true;
     el('engineRail').hidden = true;
     el('engineGridWrap').hidden = false;
@@ -418,6 +455,8 @@
   }
 
   function renderLeaf(tile) {
+    el('engineGrid').replaceChildren();
+    el('engineSearchStatus').replaceChildren();
     docEl.dataset.engineState = 'leaf';
     el('engineGridWrap').hidden = true;
     el('engineStage').hidden = false;
@@ -538,7 +577,7 @@
 
     const tile = currentTile();
     if (!tile) {
-      renderDenied(state.currentTileId, 'Tile not found in current projection.');
+      renderDenied('Tile not found in current projection.');
       return;
     }
     el('engineBreadcrumb').textContent = tile.tile_id === ROOT_ID ? 'Mall Root' : tile.display_name;
@@ -685,7 +724,9 @@
   }
 
   async function init() {
-    el('engineBtnHome').onclick = () => openTile(ROOT_ID);
+    el('engineBtnHome').onclick = async () => {
+      if (await refreshCallerProjection(++navigationEpoch)) return openTile(ROOT_ID);
+    };
     el('engineBtnBack').onclick = goBack;
     if (el('engineBtnWave')) {
       el('engineBtnWave').onclick = () => toggleWave();
