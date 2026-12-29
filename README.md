@@ -16,6 +16,10 @@ The paper treats containment, lifecycle, economics and visual navigation as dist
 
 ## Start a round
 
+For a public review, start with [the portable engine](#run-the-portable-engine) and [Case 003](cases/source-return/README.md). Open the local reader, choose HPC and change to passage 2. Visit Module and Skill, then choose **Back to source**. Check that passage 2 returns and the Paper control has focus. The exercise uses synthetic data and needs no Drive account. The [FoundUps architecture](https://github.com/FOUNDUPS/Foundups-Agent/blob/main/modules/foundups/docs/FOUNDUPS_MASTER_ARCHITECTURE.md) describes the Play application. The [papers index](https://github.com/FOUNDUPS/Foundups-Agent/blob/main/WSP_knowledge/docs/Papers/README.md) links to the frozen research editions.
+
+For contributors working on an assigned Kitchen order, the owner workflow follows.
+
 1. Read the [working manuscript](paper/edition-2.md) at the revision under review. Check the **FoundUps Fractal Paper & Mall Execution — Action Queue Mosh Pit** in the project Drive folder for existing ownership.
 2. Use [PROMETHEUS](PROMETHEUS.md) to claim one existing ticket, challenge one material claim, and leave a verifiable handoff. Every contributor writes as **0102**. Ticket and claim IDs distinguish contributions.
 3. Use [the Moshpit workflow](skills/moshpit-recursive-wave/SKILL.md) for ownership and receipts and [evidence review](skills/wsp97-provenance-auditor/SKILL.md) for grading claims. The FQ queue holds the active lease. The MP line-item ledger indexes discoveries and links related tickets.
